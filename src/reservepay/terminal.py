@@ -232,12 +232,20 @@ class BankAttributes:
     display_name: str = field(metadata={"wire_name": "display_name"})
     """The display name of the bank
     """
+    min_amount: Optional[float] = field(default=None, metadata={"wire_name": "min_amount"})
+    """The lowest payment amount, in the smallest currency unit, that any of this bank's installment plans accepts. `null` when a plan has no minimum. Hide the bank when the payment amount is below it. An amount within the range may still have no plan; `list-installment-plans` returns the exact plans.
+    """
+    max_amount: Optional[float] = field(default=None, metadata={"wire_name": "max_amount"})
+    """The highest payment amount, in the smallest currency unit, that any of this bank's installment plans accepts. `null` when a plan has no maximum. Hide the bank when the payment amount is above it.
+    """
 
     @classmethod
     def _from_dict(cls, d: Dict[str, Any]) -> "BankAttributes":
         return cls(
             name=d["name"],
             display_name=d["display_name"],
+            min_amount=d.get("min_amount"),
+            max_amount=d.get("max_amount"),
         )
 
 
@@ -265,7 +273,7 @@ class PaymentMethodAttributes:
     """The billing-address fields the SDK should require. Installation-level required capture uses the payment method's configured fields; an empty configuration uses every field except `street_address_2`.
     """
     banks: List[BankAttributes] = field(metadata={"wire_name": "banks"})
-    """The banks offering installment plans for this payment method and interest bearer. Always empty for payment methods that are not installments.
+    """The banks offering installment plans for this payment method and interest bearer, each with the payment amount range its plans accept. Always empty for payment methods that are not installments.
     """
 
     @classmethod

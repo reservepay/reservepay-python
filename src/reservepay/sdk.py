@@ -424,12 +424,20 @@ class BankAttributes:
     display_name: str = field(metadata={"wire_name": "display_name"})
     """The display name of the bank
     """
+    min_amount: Optional[float] = field(default=None, metadata={"wire_name": "min_amount"})
+    """The lowest payment amount, in the smallest currency unit, that any of this bank's installment plans accepts. `null` when a plan has no minimum. Hide the bank when the payment amount is below it. An amount within the range may still have no plan; `list-installment-plans` returns the exact plans.
+    """
+    max_amount: Optional[float] = field(default=None, metadata={"wire_name": "max_amount"})
+    """The highest payment amount, in the smallest currency unit, that any of this bank's installment plans accepts. `null` when a plan has no maximum. Hide the bank when the payment amount is above it.
+    """
 
     @classmethod
     def _from_dict(cls, d: Dict[str, Any]) -> "BankAttributes":
         return cls(
             name=d["name"],
             display_name=d["display_name"],
+            min_amount=d.get("min_amount"),
+            max_amount=d.get("max_amount"),
         )
 
 
@@ -457,7 +465,7 @@ class PaymentMethodAttributes:
     """The billing-address fields the SDK should require. Installation-level required capture uses the payment method's configured fields; an empty configuration uses every field except `street_address_2`.
     """
     banks: List[BankAttributes] = field(metadata={"wire_name": "banks"})
-    """The banks offering installment plans for this payment method and interest bearer. Always empty for payment methods that are not installments.
+    """The banks offering installment plans for this payment method and interest bearer, each with the payment amount range its plans accept. Always empty for payment methods that are not installments.
     """
 
     @classmethod
@@ -813,7 +821,7 @@ class SelectPaymentMethodArgs:
     """The installation ID for this platform (e.g. your iOS app, Android app, website, or terminal).
     """
     amount: str = field(metadata={"wire_name": "amount"})
-    """The payment amount in the smallest currency unit (e.g. cents). Must be a positive integer.
+    """The payment amount in the smallest currency unit (e.g. cents). Must be a positive integer within the minimum and maximum configured for the selected payment method, if any.
     """
     currency: str = field(metadata={"wire_name": "currency"})
     """The three-letter ISO currency code (e.g. THB). Must match the funding currency configured for your provider.
@@ -1300,7 +1308,7 @@ class Client:
         and determine the next steps.
 
         Raises:
-            webfunction.BadRequestError: code "INVALID_ARGUMENTS" - This error occurs when the request contains invalid or missing parameters. Common cases include: - A missing `merchant_id`, `installation_id`, `amount`, `currency`, or `payment_method` - An unsupported `currency` (must match the funding currency configured for your provider) - An installation that could not be found or does not have the requested payment method enabled - Missing customer email or mobile when required by the installation - Missing address fields when required by the installation and payment method
+            webfunction.BadRequestError: code "INVALID_ARGUMENTS" - This error occurs when the request contains invalid or missing parameters. Common cases include: - A missing `merchant_id`, `installation_id`, `amount`, `currency`, or `payment_method` - An unsupported `currency` (must match the funding currency configured for your provider) - An `amount` below the minimum or above the maximum configured for the selected payment method - An installation that could not be found or does not have the requested payment method enabled - Missing customer email or mobile when required by the installation - Missing address fields when required by the installation and payment method
             webfunction.BadRequestError: code "NOT_FOUND" - This error occurs when we cannot find the merchant account, installation, or card token with the IDs provided. Double check that you are using the correct IDs.
             webfunction.BadRequestError: code "TOKEN_ALREADY_USED" - This single-use token has already been used to create a payment session. Each single-use token can only be used once. Request a new token from `tokenize-card`.
             webfunction.BadRequestError: code "NOT_ENABLED" - This installation is currently disabled.
@@ -1692,7 +1700,7 @@ class AsyncClient:
         and determine the next steps.
 
         Raises:
-            webfunction.BadRequestError: code "INVALID_ARGUMENTS" - This error occurs when the request contains invalid or missing parameters. Common cases include: - A missing `merchant_id`, `installation_id`, `amount`, `currency`, or `payment_method` - An unsupported `currency` (must match the funding currency configured for your provider) - An installation that could not be found or does not have the requested payment method enabled - Missing customer email or mobile when required by the installation - Missing address fields when required by the installation and payment method
+            webfunction.BadRequestError: code "INVALID_ARGUMENTS" - This error occurs when the request contains invalid or missing parameters. Common cases include: - A missing `merchant_id`, `installation_id`, `amount`, `currency`, or `payment_method` - An unsupported `currency` (must match the funding currency configured for your provider) - An `amount` below the minimum or above the maximum configured for the selected payment method - An installation that could not be found or does not have the requested payment method enabled - Missing customer email or mobile when required by the installation - Missing address fields when required by the installation and payment method
             webfunction.BadRequestError: code "NOT_FOUND" - This error occurs when we cannot find the merchant account, installation, or card token with the IDs provided. Double check that you are using the correct IDs.
             webfunction.BadRequestError: code "TOKEN_ALREADY_USED" - This single-use token has already been used to create a payment session. Each single-use token can only be used once. Request a new token from `tokenize-card`.
             webfunction.BadRequestError: code "NOT_ENABLED" - This installation is currently disabled.

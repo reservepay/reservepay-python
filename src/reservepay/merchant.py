@@ -156,7 +156,7 @@ class AddContactArgs:
     """The email address for the contact. Either `contact_email` or `contact_mobile` must be provided.
     """
     contact_mobile: Optional[str] = field(default=None, metadata={"wire_name": "contact_mobile"})
-    """The mobile number for the contact. Either `contact_email` or `contact_mobile` must be provided. Dashes and spaces are accepted and will be stripped automatically.
+    """The mobile number for the contact. Either `contact_email` or `contact_mobile` must be provided. Any character other than a digit is removed automatically, including spaces, dashes, symbols and letters.
     """
     contact_name: Optional[str] = field(default=None, metadata={"wire_name": "contact_name"})
     """The name of the contact.
@@ -173,6 +173,326 @@ class AddContactArgs:
             contact_mobile=d.get("contact_mobile"),
             contact_name=d.get("contact_name"),
             favorite=d.get("favorite"),
+        )
+
+
+@dataclass
+class AddContactInvoiceArgs:
+    """AddContactInvoiceArgs holds the arguments for the add-contact-invoice endpoint.
+    """
+
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact to invoice.
+    """
+    currency: str = field(metadata={"wire_name": "currency"})
+    """The currency for the invoice. Supported currencies: THB, USD.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number. Must be unique. Optional at this stage, but required for invoice finalization.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The due date in YYYY-MM-DD format.
+    """
+    adjustments: Optional[List[Any]] = field(default=None, metadata={"wire_name": "adjustments"})
+    """Array of adjustments: { label: string, percentage: float, behavior: 'add'|'deduct' }
+    """
+    taxes: Optional[List[Any]] = field(default=None, metadata={"wire_name": "taxes"})
+    """Complete tax configuration: { type: 'VAT'|'WHT', rate: number }. VAT is added and WHT is deducted; both are non-inclusive.
+    """
+    auto_send: Optional[bool] = field(default=None, metadata={"wire_name": "auto_send"})
+    """Whether to send the invoice to the contact automatically upon finalization. Defaults to true.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "AddContactInvoiceArgs":
+        return cls(
+            contact_id=d["contact_id"],
+            currency=d["currency"],
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            adjustments=d.get("adjustments"),
+            taxes=d.get("taxes"),
+            auto_send=d.get("auto_send"),
+        )
+
+
+@dataclass
+class AdjustmentAttributes:
+    """AdjustmentAttributes is the "adjustment" object definition.
+    """
+
+    label: str = field(metadata={"wire_name": "label"})
+    """The label or description of the adjustment.
+    """
+    percentage: float = field(metadata={"wire_name": "percentage"})
+    """The percentage value of the adjustment.
+    """
+    behavior: Literal["add", "deduct"] = field(metadata={"wire_name": "behavior"})
+    """Whether the adjustment is added to or deducted from the amount. One of: "add", "deduct".
+    """
+    amount: Optional[float] = field(default=None, metadata={"wire_name": "amount"})
+    """The calculated amount of the adjustment in subunits.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "AdjustmentAttributes":
+        return cls(
+            label=d["label"],
+            percentage=d["percentage"],
+            behavior=d["behavior"],
+            amount=d.get("amount"),
+        )
+
+
+@dataclass
+class ContactInvoiceLineAttributes:
+    """ContactInvoiceLineAttributes is the "contact_invoice_line" object definition.
+    """
+
+    invoice_line_id: str = field(metadata={"wire_name": "invoice_line_id"})
+    """The unique identifier for the line item.
+    """
+    description: str = field(metadata={"wire_name": "description"})
+    """The description of the line item.
+    """
+    quantity: float = field(metadata={"wire_name": "quantity"})
+    """The quantity of the line item.
+    """
+    unit_price: float = field(metadata={"wire_name": "unit_price"})
+    """The unit price of the line item in subunits.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The total amount for this line item in subunits.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "ContactInvoiceLineAttributes":
+        return cls(
+            invoice_line_id=d["invoice_line_id"],
+            description=d["description"],
+            quantity=d["quantity"],
+            unit_price=d["unit_price"],
+            amount=d["amount"],
+        )
+
+
+@dataclass
+class ContactInvoiceTaxAttributes:
+    """ContactInvoiceTaxAttributes is the "contact_invoice_tax" object definition.
+    """
+
+    type: Literal["VAT", "WHT"] = field(metadata={"wire_name": "type"})
+    """The supported tax type. One of: "VAT", "WHT".
+    """
+    rate: float = field(metadata={"wire_name": "rate"})
+    """The tax rate in percentage.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The calculated tax amount in subunits.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "ContactInvoiceTaxAttributes":
+        return cls(
+            type=d["type"],
+            rate=d["rate"],
+            amount=d["amount"],
+        )
+
+
+@dataclass
+class AddContactInvoiceResult:
+    """AddContactInvoiceResult is the result of the add-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The unique identifier for the contact invoice.
+    """
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact associated with this invoice.
+    """
+    status: Literal["pending", "due", "paid", "cancelled"] = field(metadata={"wire_name": "status"})
+    """The current status of the invoice. One of: "pending", "due", "paid", "cancelled".
+    """
+    currency: str = field(metadata={"wire_name": "currency"})
+    """The 3-letter ISO currency code (e.g., 'THB').
+    """
+    subtotal: float = field(metadata={"wire_name": "subtotal"})
+    """The sum of all line items before adjustments and taxes, in subunits.
+    """
+    amount_before_vat: float = field(metadata={"wire_name": "amount_before_vat"})
+    """The amount after sequential adjustments but before parallel taxes, in subunits.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The total amount to be paid, in subunits.
+    """
+    adjustments: List[AdjustmentAttributes] = field(metadata={"wire_name": "adjustments"})
+    """The sequential adjustments applied to the subtotal.
+    """
+    auto_send: bool = field(metadata={"wire_name": "auto_send"})
+    """Whether to automatically send the invoice upon finalization.
+    """
+    sent_count: float = field(metadata={"wire_name": "sent_count"})
+    """How many times the invoice has been sent.
+    """
+    created_at: float = field(metadata={"wire_name": "created_at"})
+    """The creation timestamp (Unix timestamp).
+    """
+    lines: List[ContactInvoiceLineAttributes] = field(metadata={"wire_name": "lines"})
+    """The line items associated with this invoice.
+    """
+    taxes: List[ContactInvoiceTaxAttributes] = field(metadata={"wire_name": "taxes"})
+    """The parallel taxes applied to this invoice.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The date when the invoice is due in ISO 8601 format.
+    """
+    billing_address: Optional[Dict[str, Any]] = field(default=None, metadata={"wire_name": "billing_address"})
+    """The snapshotted billing address (available after finalization).
+    """
+    invoice_link_token: Optional[str] = field(default=None, metadata={"wire_name": "invoice_link_token"})
+    """The token for the hosted invoice page (available after finalization).
+    """
+    last_sent_at: Optional[float] = field(default=None, metadata={"wire_name": "last_sent_at"})
+    """When the invoice was last sent (Unix timestamp).
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "AddContactInvoiceResult":
+        return cls(
+            invoice_id=d["invoice_id"],
+            contact_id=d["contact_id"],
+            status=d["status"],
+            currency=d["currency"],
+            subtotal=d["subtotal"],
+            amount_before_vat=d["amount_before_vat"],
+            amount=d["amount"],
+            adjustments=([AdjustmentAttributes._from_dict(_item) for _item in (_raw_adjustments or [])]) if (_raw_adjustments := d["adjustments"]) is not None else None,
+            auto_send=d["auto_send"],
+            sent_count=d["sent_count"],
+            created_at=d["created_at"],
+            lines=([ContactInvoiceLineAttributes._from_dict(_item) for _item in (_raw_lines or [])]) if (_raw_lines := d["lines"]) is not None else None,
+            taxes=([ContactInvoiceTaxAttributes._from_dict(_item) for _item in (_raw_taxes or [])]) if (_raw_taxes := d["taxes"]) is not None else None,
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            billing_address=d.get("billing_address"),
+            invoice_link_token=d.get("invoice_link_token"),
+            last_sent_at=d.get("last_sent_at"),
+        )
+
+
+@dataclass
+class AddContactInvoiceLineArgs:
+    """AddContactInvoiceLineArgs holds the arguments for the add-contact-invoice-line endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The ID of the contact invoice.
+    """
+    description: str = field(metadata={"wire_name": "description"})
+    """Description of the item or service.
+    """
+    quantity: float = field(metadata={"wire_name": "quantity"})
+    """Quantity of the item.
+    """
+    unit_price: float = field(metadata={"wire_name": "unit_price"})
+    """Unit price in subunits.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "AddContactInvoiceLineArgs":
+        return cls(
+            invoice_id=d["invoice_id"],
+            description=d["description"],
+            quantity=d["quantity"],
+            unit_price=d["unit_price"],
+        )
+
+
+@dataclass
+class AddContactInvoiceLineResult:
+    """AddContactInvoiceLineResult is the result of the add-contact-invoice-line endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The unique identifier for the contact invoice.
+    """
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact associated with this invoice.
+    """
+    status: Literal["pending", "due", "paid", "cancelled"] = field(metadata={"wire_name": "status"})
+    """The current status of the invoice. One of: "pending", "due", "paid", "cancelled".
+    """
+    currency: str = field(metadata={"wire_name": "currency"})
+    """The 3-letter ISO currency code (e.g., 'THB').
+    """
+    subtotal: float = field(metadata={"wire_name": "subtotal"})
+    """The sum of all line items before adjustments and taxes, in subunits.
+    """
+    amount_before_vat: float = field(metadata={"wire_name": "amount_before_vat"})
+    """The amount after sequential adjustments but before parallel taxes, in subunits.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The total amount to be paid, in subunits.
+    """
+    adjustments: List[AdjustmentAttributes] = field(metadata={"wire_name": "adjustments"})
+    """The sequential adjustments applied to the subtotal.
+    """
+    auto_send: bool = field(metadata={"wire_name": "auto_send"})
+    """Whether to automatically send the invoice upon finalization.
+    """
+    sent_count: float = field(metadata={"wire_name": "sent_count"})
+    """How many times the invoice has been sent.
+    """
+    created_at: float = field(metadata={"wire_name": "created_at"})
+    """The creation timestamp (Unix timestamp).
+    """
+    lines: List[ContactInvoiceLineAttributes] = field(metadata={"wire_name": "lines"})
+    """The line items associated with this invoice.
+    """
+    taxes: List[ContactInvoiceTaxAttributes] = field(metadata={"wire_name": "taxes"})
+    """The parallel taxes applied to this invoice.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The date when the invoice is due in ISO 8601 format.
+    """
+    billing_address: Optional[Dict[str, Any]] = field(default=None, metadata={"wire_name": "billing_address"})
+    """The snapshotted billing address (available after finalization).
+    """
+    invoice_link_token: Optional[str] = field(default=None, metadata={"wire_name": "invoice_link_token"})
+    """The token for the hosted invoice page (available after finalization).
+    """
+    last_sent_at: Optional[float] = field(default=None, metadata={"wire_name": "last_sent_at"})
+    """When the invoice was last sent (Unix timestamp).
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "AddContactInvoiceLineResult":
+        return cls(
+            invoice_id=d["invoice_id"],
+            contact_id=d["contact_id"],
+            status=d["status"],
+            currency=d["currency"],
+            subtotal=d["subtotal"],
+            amount_before_vat=d["amount_before_vat"],
+            amount=d["amount"],
+            adjustments=([AdjustmentAttributes._from_dict(_item) for _item in (_raw_adjustments or [])]) if (_raw_adjustments := d["adjustments"]) is not None else None,
+            auto_send=d["auto_send"],
+            sent_count=d["sent_count"],
+            created_at=d["created_at"],
+            lines=([ContactInvoiceLineAttributes._from_dict(_item) for _item in (_raw_lines or [])]) if (_raw_lines := d["lines"]) is not None else None,
+            taxes=([ContactInvoiceTaxAttributes._from_dict(_item) for _item in (_raw_taxes or [])]) if (_raw_taxes := d["taxes"]) is not None else None,
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            billing_address=d.get("billing_address"),
+            invoice_link_token=d.get("invoice_link_token"),
+            last_sent_at=d.get("last_sent_at"),
         )
 
 
@@ -339,14 +659,17 @@ class AddPaymentLinkArgs:
     """AddPaymentLinkArgs holds the arguments for the add-payment-link endpoint.
     """
 
-    amount: float = field(metadata={"wire_name": "amount"})
-    """The amount to collect in subunits according to ISO 4217. E.g., 1000 for 10.00 THB. Or 500 for 500 JPY.
-    """
     currency: str = field(metadata={"wire_name": "currency"})
     """The 3-letter ISO 4217 currency code (e.g., 'USD'). Must be a supported currency.
     """
     description: str = field(metadata={"wire_name": "description"})
     """A description of the product or service being paid for.
+    """
+    amount: Optional[float] = field(default=None, metadata={"wire_name": "amount"})
+    """The amount to collect in subunits according to ISO 4217. E.g., 1000 for 10.00 THB. Or 500 for 500 JPY. Required when `amount_type` is `merchant_entered`; must be omitted when it is `customer_entered`.
+    """
+    amount_type: Optional[Literal["merchant_entered", "customer_entered"]] = field(default=None, metadata={"wire_name": "amount_type"})
+    """Who enters the amount. `merchant_entered` uses `amount`; `customer_entered` lets the customer enter the amount on the checkout page. Defaults to `merchant_entered`. One of: "merchant_entered", "customer_entered".
     """
     interest_bearer: Optional[Literal["customer", "merchant"]] = field(default=None, metadata={"wire_name": "interest_bearer"})
     """Overrides who bears installment interest for this payment link. When omitted, the merchant's configured default is used. One of: "customer", "merchant".
@@ -388,9 +711,10 @@ class AddPaymentLinkArgs:
     @classmethod
     def _from_dict(cls, d: Dict[str, Any]) -> "AddPaymentLinkArgs":
         return cls(
-            amount=d["amount"],
             currency=d["currency"],
             description=d["description"],
+            amount=d.get("amount"),
+            amount_type=d.get("amount_type"),
             interest_bearer=d.get("interest_bearer"),
             external_id=d.get("external_id"),
             expires_at=d.get("expires_at"),
@@ -503,8 +827,8 @@ class AddPaymentLinkResult:
     status: Literal["active", "disabled", "expired", "paid"] = field(metadata={"wire_name": "status"})
     """The current status of the payment link. One of: "active", "disabled", "expired", "paid".
     """
-    amount: float = field(metadata={"wire_name": "amount"})
-    """The amount of the payment link in subunits.
+    amount_type: Literal["merchant_entered", "customer_entered"] = field(metadata={"wire_name": "amount_type"})
+    """Who enters the amount: `merchant_entered` (set on the link) or `customer_entered` (entered on the checkout page). One of: "merchant_entered", "customer_entered".
     """
     currency: str = field(metadata={"wire_name": "currency"})
     """The 3-letter ISO currency code.
@@ -533,6 +857,9 @@ class AddPaymentLinkResult:
     batch_id: Optional[str] = field(default=None, metadata={"wire_name": "batch_id"})
     """The ID of the batch that created this payment link, if any.
     """
+    amount: Optional[float] = field(default=None, metadata={"wire_name": "amount"})
+    """The amount of the payment link in subunits. Null when `amount_type` is `customer_entered`.
+    """
     interest_bearer: Optional[Literal["customer", "merchant"]] = field(default=None, metadata={"wire_name": "interest_bearer"})
     """The payment-link-specific installment interest bearer override. Null means the merchant's configured default is used. One of: "customer", "merchant".
     """
@@ -549,7 +876,7 @@ class AddPaymentLinkResult:
             payment_link_id=d["payment_link_id"],
             payment_link_url=d["payment_link_url"],
             status=d["status"],
-            amount=d["amount"],
+            amount_type=d["amount_type"],
             currency=d["currency"],
             description=d["description"],
             single_use=d["single_use"],
@@ -559,6 +886,7 @@ class AddPaymentLinkResult:
             created_at=d["created_at"],
             deletable=d["deletable"],
             batch_id=d.get("batch_id"),
+            amount=d.get("amount"),
             interest_bearer=d.get("interest_bearer"),
             external_id=d.get("external_id"),
             expires_at=d.get("expires_at"),
@@ -929,8 +1257,8 @@ class ClonePaymentLinkResult:
     status: Literal["active", "disabled", "expired", "paid"] = field(metadata={"wire_name": "status"})
     """The current status of the payment link. One of: "active", "disabled", "expired", "paid".
     """
-    amount: float = field(metadata={"wire_name": "amount"})
-    """The amount of the payment link in subunits.
+    amount_type: Literal["merchant_entered", "customer_entered"] = field(metadata={"wire_name": "amount_type"})
+    """Who enters the amount: `merchant_entered` (set on the link) or `customer_entered` (entered on the checkout page). One of: "merchant_entered", "customer_entered".
     """
     currency: str = field(metadata={"wire_name": "currency"})
     """The 3-letter ISO currency code.
@@ -959,6 +1287,9 @@ class ClonePaymentLinkResult:
     batch_id: Optional[str] = field(default=None, metadata={"wire_name": "batch_id"})
     """The ID of the batch that created this payment link, if any.
     """
+    amount: Optional[float] = field(default=None, metadata={"wire_name": "amount"})
+    """The amount of the payment link in subunits. Null when `amount_type` is `customer_entered`.
+    """
     interest_bearer: Optional[Literal["customer", "merchant"]] = field(default=None, metadata={"wire_name": "interest_bearer"})
     """The payment-link-specific installment interest bearer override. Null means the merchant's configured default is used. One of: "customer", "merchant".
     """
@@ -975,7 +1306,7 @@ class ClonePaymentLinkResult:
             payment_link_id=d["payment_link_id"],
             payment_link_url=d["payment_link_url"],
             status=d["status"],
-            amount=d["amount"],
+            amount_type=d["amount_type"],
             currency=d["currency"],
             description=d["description"],
             single_use=d["single_use"],
@@ -985,6 +1316,7 @@ class ClonePaymentLinkResult:
             created_at=d["created_at"],
             deletable=d["deletable"],
             batch_id=d.get("batch_id"),
+            amount=d.get("amount"),
             interest_bearer=d.get("interest_bearer"),
             external_id=d.get("external_id"),
             expires_at=d.get("expires_at"),
@@ -1121,6 +1453,106 @@ class DisconnectWebhookArgs:
     def _from_dict(cls, d: Dict[str, Any]) -> "DisconnectWebhookArgs":
         return cls(
             webhook_id=d["webhook_id"],
+        )
+
+
+@dataclass
+class DuplicateContactInvoiceArgs:
+    """DuplicateContactInvoiceArgs holds the arguments for the duplicate-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The ID of the contact invoice to duplicate.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "DuplicateContactInvoiceArgs":
+        return cls(
+            invoice_id=d["invoice_id"],
+        )
+
+
+@dataclass
+class DuplicateContactInvoiceResult:
+    """DuplicateContactInvoiceResult is the result of the duplicate-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The unique identifier for the contact invoice.
+    """
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact associated with this invoice.
+    """
+    status: Literal["pending", "due", "paid", "cancelled"] = field(metadata={"wire_name": "status"})
+    """The current status of the invoice. One of: "pending", "due", "paid", "cancelled".
+    """
+    currency: str = field(metadata={"wire_name": "currency"})
+    """The 3-letter ISO currency code (e.g., 'THB').
+    """
+    subtotal: float = field(metadata={"wire_name": "subtotal"})
+    """The sum of all line items before adjustments and taxes, in subunits.
+    """
+    amount_before_vat: float = field(metadata={"wire_name": "amount_before_vat"})
+    """The amount after sequential adjustments but before parallel taxes, in subunits.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The total amount to be paid, in subunits.
+    """
+    adjustments: List[AdjustmentAttributes] = field(metadata={"wire_name": "adjustments"})
+    """The sequential adjustments applied to the subtotal.
+    """
+    auto_send: bool = field(metadata={"wire_name": "auto_send"})
+    """Whether to automatically send the invoice upon finalization.
+    """
+    sent_count: float = field(metadata={"wire_name": "sent_count"})
+    """How many times the invoice has been sent.
+    """
+    created_at: float = field(metadata={"wire_name": "created_at"})
+    """The creation timestamp (Unix timestamp).
+    """
+    lines: List[ContactInvoiceLineAttributes] = field(metadata={"wire_name": "lines"})
+    """The line items associated with this invoice.
+    """
+    taxes: List[ContactInvoiceTaxAttributes] = field(metadata={"wire_name": "taxes"})
+    """The parallel taxes applied to this invoice.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The date when the invoice is due in ISO 8601 format.
+    """
+    billing_address: Optional[Dict[str, Any]] = field(default=None, metadata={"wire_name": "billing_address"})
+    """The snapshotted billing address (available after finalization).
+    """
+    invoice_link_token: Optional[str] = field(default=None, metadata={"wire_name": "invoice_link_token"})
+    """The token for the hosted invoice page (available after finalization).
+    """
+    last_sent_at: Optional[float] = field(default=None, metadata={"wire_name": "last_sent_at"})
+    """When the invoice was last sent (Unix timestamp).
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "DuplicateContactInvoiceResult":
+        return cls(
+            invoice_id=d["invoice_id"],
+            contact_id=d["contact_id"],
+            status=d["status"],
+            currency=d["currency"],
+            subtotal=d["subtotal"],
+            amount_before_vat=d["amount_before_vat"],
+            amount=d["amount"],
+            adjustments=([AdjustmentAttributes._from_dict(_item) for _item in (_raw_adjustments or [])]) if (_raw_adjustments := d["adjustments"]) is not None else None,
+            auto_send=d["auto_send"],
+            sent_count=d["sent_count"],
+            created_at=d["created_at"],
+            lines=([ContactInvoiceLineAttributes._from_dict(_item) for _item in (_raw_lines or [])]) if (_raw_lines := d["lines"]) is not None else None,
+            taxes=([ContactInvoiceTaxAttributes._from_dict(_item) for _item in (_raw_taxes or [])]) if (_raw_taxes := d["taxes"]) is not None else None,
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            billing_address=d.get("billing_address"),
+            invoice_link_token=d.get("invoice_link_token"),
+            last_sent_at=d.get("last_sent_at"),
         )
 
 
@@ -1463,8 +1895,8 @@ class PaymentLinkAttributes:
     status: Literal["active", "disabled", "expired", "paid"] = field(metadata={"wire_name": "status"})
     """The current status of the payment link. One of: "active", "disabled", "expired", "paid".
     """
-    amount: float = field(metadata={"wire_name": "amount"})
-    """The amount of the payment link in subunits.
+    amount_type: Literal["merchant_entered", "customer_entered"] = field(metadata={"wire_name": "amount_type"})
+    """Who enters the amount: `merchant_entered` (set on the link) or `customer_entered` (entered on the checkout page). One of: "merchant_entered", "customer_entered".
     """
     currency: str = field(metadata={"wire_name": "currency"})
     """The 3-letter ISO currency code.
@@ -1493,6 +1925,9 @@ class PaymentLinkAttributes:
     batch_id: Optional[str] = field(default=None, metadata={"wire_name": "batch_id"})
     """The ID of the batch that created this payment link, if any.
     """
+    amount: Optional[float] = field(default=None, metadata={"wire_name": "amount"})
+    """The amount of the payment link in subunits. Null when `amount_type` is `customer_entered`.
+    """
     interest_bearer: Optional[Literal["customer", "merchant"]] = field(default=None, metadata={"wire_name": "interest_bearer"})
     """The payment-link-specific installment interest bearer override. Null means the merchant's configured default is used. One of: "customer", "merchant".
     """
@@ -1509,7 +1944,7 @@ class PaymentLinkAttributes:
             payment_link_id=d["payment_link_id"],
             payment_link_url=d["payment_link_url"],
             status=d["status"],
-            amount=d["amount"],
+            amount_type=d["amount_type"],
             currency=d["currency"],
             description=d["description"],
             single_use=d["single_use"],
@@ -1519,6 +1954,7 @@ class PaymentLinkAttributes:
             created_at=d["created_at"],
             deletable=d["deletable"],
             batch_id=d.get("batch_id"),
+            amount=d.get("amount"),
             interest_bearer=d.get("interest_bearer"),
             external_id=d.get("external_id"),
             expires_at=d.get("expires_at"),
@@ -1605,8 +2041,8 @@ class FeeAttributes:
     fee_id: str = field(metadata={"wire_name": "fee_id"})
     """The ID of the fee.
     """
-    kind: Literal["bank_account_validation", "communication", "dispute", "installment", "metadata", "payment", "payout", "plan", "refund", "virtual_account"] = field(metadata={"wire_name": "kind"})
-    """The type of fee. One of: "bank_account_validation", "communication", "dispute", "installment", "metadata", "payment", "payout", "plan", "refund", "virtual_account".
+    kind: Literal["bank_account_validation", "communication", "contact_invoice", "dispute", "installment", "metadata", "payment", "payout", "plan", "refund", "virtual_account"] = field(metadata={"wire_name": "kind"})
+    """The type of fee. One of: "bank_account_validation", "communication", "contact_invoice", "dispute", "installment", "metadata", "payment", "payout", "plan", "refund", "virtual_account".
     """
     parent_id: str = field(metadata={"wire_name": "parent_id"})
     """The ID of the billable item that this fee is attached to. For example, if the fee is a dispute fee, this would be the ID of the dispute.
@@ -1942,6 +2378,9 @@ class PayoutAttributes:
     external_id: Optional[str] = field(default=None, metadata={"wire_name": "external_id"})
     """The external ID of the payout.
     """
+    batch_id: Optional[str] = field(default=None, metadata={"wire_name": "batch_id"})
+    """The ID of the batch that created this payout, if any.
+    """
     paid_at: Optional[float] = field(default=None, metadata={"wire_name": "paid_at"})
     """The timestamp when the payout was settled/paid.
     """
@@ -2005,6 +2444,7 @@ class PayoutAttributes:
             fees=([FeeAttributes._from_dict(_item) for _item in (_raw_fees or [])]) if (_raw_fees := d["fees"]) is not None else None,
             needs_authorization=d["needs_authorization"],
             external_id=d.get("external_id"),
+            batch_id=d.get("batch_id"),
             paid_at=d.get("paid_at"),
             sent_at=d.get("sent_at"),
             bank_account_id=d.get("bank_account_id"),
@@ -2226,6 +2666,106 @@ class TopupAttributes:
 
 
 @dataclass
+class FinalizeContactInvoiceArgs:
+    """FinalizeContactInvoiceArgs holds the arguments for the finalize-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The ID of the contact invoice to finalize.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "FinalizeContactInvoiceArgs":
+        return cls(
+            invoice_id=d["invoice_id"],
+        )
+
+
+@dataclass
+class FinalizeContactInvoiceResult:
+    """FinalizeContactInvoiceResult is the result of the finalize-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The unique identifier for the contact invoice.
+    """
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact associated with this invoice.
+    """
+    status: Literal["pending", "due", "paid", "cancelled"] = field(metadata={"wire_name": "status"})
+    """The current status of the invoice. One of: "pending", "due", "paid", "cancelled".
+    """
+    currency: str = field(metadata={"wire_name": "currency"})
+    """The 3-letter ISO currency code (e.g., 'THB').
+    """
+    subtotal: float = field(metadata={"wire_name": "subtotal"})
+    """The sum of all line items before adjustments and taxes, in subunits.
+    """
+    amount_before_vat: float = field(metadata={"wire_name": "amount_before_vat"})
+    """The amount after sequential adjustments but before parallel taxes, in subunits.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The total amount to be paid, in subunits.
+    """
+    adjustments: List[AdjustmentAttributes] = field(metadata={"wire_name": "adjustments"})
+    """The sequential adjustments applied to the subtotal.
+    """
+    auto_send: bool = field(metadata={"wire_name": "auto_send"})
+    """Whether to automatically send the invoice upon finalization.
+    """
+    sent_count: float = field(metadata={"wire_name": "sent_count"})
+    """How many times the invoice has been sent.
+    """
+    created_at: float = field(metadata={"wire_name": "created_at"})
+    """The creation timestamp (Unix timestamp).
+    """
+    lines: List[ContactInvoiceLineAttributes] = field(metadata={"wire_name": "lines"})
+    """The line items associated with this invoice.
+    """
+    taxes: List[ContactInvoiceTaxAttributes] = field(metadata={"wire_name": "taxes"})
+    """The parallel taxes applied to this invoice.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The date when the invoice is due in ISO 8601 format.
+    """
+    billing_address: Optional[Dict[str, Any]] = field(default=None, metadata={"wire_name": "billing_address"})
+    """The snapshotted billing address (available after finalization).
+    """
+    invoice_link_token: Optional[str] = field(default=None, metadata={"wire_name": "invoice_link_token"})
+    """The token for the hosted invoice page (available after finalization).
+    """
+    last_sent_at: Optional[float] = field(default=None, metadata={"wire_name": "last_sent_at"})
+    """When the invoice was last sent (Unix timestamp).
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "FinalizeContactInvoiceResult":
+        return cls(
+            invoice_id=d["invoice_id"],
+            contact_id=d["contact_id"],
+            status=d["status"],
+            currency=d["currency"],
+            subtotal=d["subtotal"],
+            amount_before_vat=d["amount_before_vat"],
+            amount=d["amount"],
+            adjustments=([AdjustmentAttributes._from_dict(_item) for _item in (_raw_adjustments or [])]) if (_raw_adjustments := d["adjustments"]) is not None else None,
+            auto_send=d["auto_send"],
+            sent_count=d["sent_count"],
+            created_at=d["created_at"],
+            lines=([ContactInvoiceLineAttributes._from_dict(_item) for _item in (_raw_lines or [])]) if (_raw_lines := d["lines"]) is not None else None,
+            taxes=([ContactInvoiceTaxAttributes._from_dict(_item) for _item in (_raw_taxes or [])]) if (_raw_taxes := d["taxes"]) is not None else None,
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            billing_address=d.get("billing_address"),
+            invoice_link_token=d.get("invoice_link_token"),
+            last_sent_at=d.get("last_sent_at"),
+        )
+
+
+@dataclass
 class FindBankAccountArgs:
     """FindBankAccountArgs holds the arguments for the find-bank-account endpoint.
     """
@@ -2338,6 +2878,9 @@ class FindBatchResult:
     error_message: Optional[str] = field(default=None, metadata={"wire_name": "error_message"})
     """The failure reason when prepare or processing did not complete. Included when a background job failed.
     """
+    authorization_status: Optional[Literal["REQUESTED", "APPROVED", "REJECTED"]] = field(default=None, metadata={"wire_name": "authorization_status"})
+    """Where approval of this batch's payouts stands. `REQUESTED` while any payout awaits a decision. Once none does, `APPROVED` when at least one payout was approved (a batch with both outcomes counts as approved), otherwise `REJECTED`. Null when no payout in the batch needed approval. One of: "REQUESTED", "APPROVED", "REJECTED".
+    """
 
     @classmethod
     def _from_dict(cls, d: Dict[str, Any]) -> "FindBatchResult":
@@ -2350,6 +2893,7 @@ class FindBatchResult:
             output_url=d.get("output_url"),
             preview_url=d.get("preview_url"),
             error_message=d.get("error_message"),
+            authorization_status=d.get("authorization_status"),
         )
 
 
@@ -2498,6 +3042,106 @@ class FindCommunicationDeliveryResult:
             created_at=d["created_at"],
             contact_id=d.get("contact_id"),
             accepted_at=d.get("accepted_at"),
+        )
+
+
+@dataclass
+class FindContactInvoiceArgs:
+    """FindContactInvoiceArgs holds the arguments for the find-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The ID of the contact invoice.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "FindContactInvoiceArgs":
+        return cls(
+            invoice_id=d["invoice_id"],
+        )
+
+
+@dataclass
+class FindContactInvoiceResult:
+    """FindContactInvoiceResult is the result of the find-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The unique identifier for the contact invoice.
+    """
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact associated with this invoice.
+    """
+    status: Literal["pending", "due", "paid", "cancelled"] = field(metadata={"wire_name": "status"})
+    """The current status of the invoice. One of: "pending", "due", "paid", "cancelled".
+    """
+    currency: str = field(metadata={"wire_name": "currency"})
+    """The 3-letter ISO currency code (e.g., 'THB').
+    """
+    subtotal: float = field(metadata={"wire_name": "subtotal"})
+    """The sum of all line items before adjustments and taxes, in subunits.
+    """
+    amount_before_vat: float = field(metadata={"wire_name": "amount_before_vat"})
+    """The amount after sequential adjustments but before parallel taxes, in subunits.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The total amount to be paid, in subunits.
+    """
+    adjustments: List[AdjustmentAttributes] = field(metadata={"wire_name": "adjustments"})
+    """The sequential adjustments applied to the subtotal.
+    """
+    auto_send: bool = field(metadata={"wire_name": "auto_send"})
+    """Whether to automatically send the invoice upon finalization.
+    """
+    sent_count: float = field(metadata={"wire_name": "sent_count"})
+    """How many times the invoice has been sent.
+    """
+    created_at: float = field(metadata={"wire_name": "created_at"})
+    """The creation timestamp (Unix timestamp).
+    """
+    lines: List[ContactInvoiceLineAttributes] = field(metadata={"wire_name": "lines"})
+    """The line items associated with this invoice.
+    """
+    taxes: List[ContactInvoiceTaxAttributes] = field(metadata={"wire_name": "taxes"})
+    """The parallel taxes applied to this invoice.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The date when the invoice is due in ISO 8601 format.
+    """
+    billing_address: Optional[Dict[str, Any]] = field(default=None, metadata={"wire_name": "billing_address"})
+    """The snapshotted billing address (available after finalization).
+    """
+    invoice_link_token: Optional[str] = field(default=None, metadata={"wire_name": "invoice_link_token"})
+    """The token for the hosted invoice page (available after finalization).
+    """
+    last_sent_at: Optional[float] = field(default=None, metadata={"wire_name": "last_sent_at"})
+    """When the invoice was last sent (Unix timestamp).
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "FindContactInvoiceResult":
+        return cls(
+            invoice_id=d["invoice_id"],
+            contact_id=d["contact_id"],
+            status=d["status"],
+            currency=d["currency"],
+            subtotal=d["subtotal"],
+            amount_before_vat=d["amount_before_vat"],
+            amount=d["amount"],
+            adjustments=([AdjustmentAttributes._from_dict(_item) for _item in (_raw_adjustments or [])]) if (_raw_adjustments := d["adjustments"]) is not None else None,
+            auto_send=d["auto_send"],
+            sent_count=d["sent_count"],
+            created_at=d["created_at"],
+            lines=([ContactInvoiceLineAttributes._from_dict(_item) for _item in (_raw_lines or [])]) if (_raw_lines := d["lines"]) is not None else None,
+            taxes=([ContactInvoiceTaxAttributes._from_dict(_item) for _item in (_raw_taxes or [])]) if (_raw_taxes := d["taxes"]) is not None else None,
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            billing_address=d.get("billing_address"),
+            invoice_link_token=d.get("invoice_link_token"),
+            last_sent_at=d.get("last_sent_at"),
         )
 
 
@@ -2855,8 +3499,11 @@ class FindKeyResult:
     created_at: float = field(metadata={"wire_name": "created_at"})
     """The timestamp of the key creation as a Unix timestamp.
     """
-    permissions: List[Literal["authorize_payout", "manage_contacts", "manage_developer_settings", "manage_disputes", "manage_payouts", "manage_plan", "manage_settings", "manage_team", "manage_terminals", "manage_transactions", "view_contacts", "view_disputes", "view_payouts", "view_plan", "view_settings", "view_statements", "view_team", "view_transactions"]] = field(metadata={"wire_name": "permissions"})
-    """Permission tokens granted to this key. One of: "authorize_payout", "manage_contacts", "manage_developer_settings", "manage_disputes", "manage_payouts", "manage_plan", "manage_settings", "manage_team", "manage_terminals", "manage_transactions", "view_contacts", "view_disputes", "view_payouts", "view_plan", "view_settings", "view_statements", "view_team", "view_transactions".
+    permissions: List[Literal["authorize_payout", "manage_contact_invoices", "manage_contacts", "manage_developer_settings", "manage_disputes", "manage_payouts", "manage_plan", "manage_settings", "manage_team", "manage_terminals", "manage_transactions", "view_contacts", "view_disputes", "view_payouts", "view_plan", "view_settings", "view_statements", "view_team", "view_transactions"]] = field(metadata={"wire_name": "permissions"})
+    """Permission tokens granted to this key. One of: "authorize_payout", "manage_contact_invoices", "manage_contacts", "manage_developer_settings", "manage_disputes", "manage_payouts", "manage_plan", "manage_settings", "manage_team", "manage_terminals", "manage_transactions", "view_contacts", "view_disputes", "view_payouts", "view_plan", "view_settings", "view_statements", "view_team", "view_transactions".
+    """
+    ip_allowlist: List[str] = field(metadata={"wire_name": "ip_allowlist"})
+    """IPv4 CIDR ranges the key may be used from. If empty, the key can be used from any IP address.
     """
 
     @classmethod
@@ -2868,6 +3515,7 @@ class FindKeyResult:
             revoked=d["revoked"],
             created_at=d["created_at"],
             permissions=d["permissions"],
+            ip_allowlist=d["ip_allowlist"],
         )
 
 
@@ -3126,8 +3774,8 @@ class FindPaymentLinkResult:
     status: Literal["active", "disabled", "expired", "paid"] = field(metadata={"wire_name": "status"})
     """The current status of the payment link. One of: "active", "disabled", "expired", "paid".
     """
-    amount: float = field(metadata={"wire_name": "amount"})
-    """The amount of the payment link in subunits.
+    amount_type: Literal["merchant_entered", "customer_entered"] = field(metadata={"wire_name": "amount_type"})
+    """Who enters the amount: `merchant_entered` (set on the link) or `customer_entered` (entered on the checkout page). One of: "merchant_entered", "customer_entered".
     """
     currency: str = field(metadata={"wire_name": "currency"})
     """The 3-letter ISO currency code.
@@ -3156,6 +3804,9 @@ class FindPaymentLinkResult:
     batch_id: Optional[str] = field(default=None, metadata={"wire_name": "batch_id"})
     """The ID of the batch that created this payment link, if any.
     """
+    amount: Optional[float] = field(default=None, metadata={"wire_name": "amount"})
+    """The amount of the payment link in subunits. Null when `amount_type` is `customer_entered`.
+    """
     interest_bearer: Optional[Literal["customer", "merchant"]] = field(default=None, metadata={"wire_name": "interest_bearer"})
     """The payment-link-specific installment interest bearer override. Null means the merchant's configured default is used. One of: "customer", "merchant".
     """
@@ -3172,7 +3823,7 @@ class FindPaymentLinkResult:
             payment_link_id=d["payment_link_id"],
             payment_link_url=d["payment_link_url"],
             status=d["status"],
-            amount=d["amount"],
+            amount_type=d["amount_type"],
             currency=d["currency"],
             description=d["description"],
             single_use=d["single_use"],
@@ -3182,6 +3833,7 @@ class FindPaymentLinkResult:
             created_at=d["created_at"],
             deletable=d["deletable"],
             batch_id=d.get("batch_id"),
+            amount=d.get("amount"),
             interest_bearer=d.get("interest_bearer"),
             external_id=d.get("external_id"),
             expires_at=d.get("expires_at"),
@@ -3233,6 +3885,9 @@ class FindPayoutResult:
     """
     external_id: Optional[str] = field(default=None, metadata={"wire_name": "external_id"})
     """The external ID of the payout.
+    """
+    batch_id: Optional[str] = field(default=None, metadata={"wire_name": "batch_id"})
+    """The ID of the batch that created this payout, if any.
     """
     paid_at: Optional[float] = field(default=None, metadata={"wire_name": "paid_at"})
     """The timestamp when the payout was settled/paid.
@@ -3297,6 +3952,7 @@ class FindPayoutResult:
             fees=([FeeAttributes._from_dict(_item) for _item in (_raw_fees or [])]) if (_raw_fees := d["fees"]) is not None else None,
             needs_authorization=d["needs_authorization"],
             external_id=d.get("external_id"),
+            batch_id=d.get("batch_id"),
             paid_at=d.get("paid_at"),
             sent_at=d.get("sent_at"),
             bank_account_id=d.get("bank_account_id"),
@@ -4091,7 +4747,7 @@ class ListActivityLogsArgs:
     before: Optional[str] = field(default=None, metadata={"wire_name": "before"})
     """Cursor for pagination - return entries created after this activity log UID.
     """
-    activity_type: Optional[Literal["communication_channel_activated", "dispute", "dispute_challenged", "dispute_conceded", "dispute_escalated", "invitation_accepted", "payment_cancelled", "payment_captured", "payment_reversed", "payment_voided", "payout", "payout_authorized", "payout_created", "payout_rejected", "payout_requested", "plan_switched", "refund_created", "user_invited", "user_removed"]] = field(default=None, metadata={"wire_name": "activity_type"})
+    activity_type: Optional[Literal["communication_channel_activated", "communication_channel_custom_email_requested", "dispute", "dispute_challenged", "dispute_conceded", "dispute_escalated", "invitation_accepted", "payment_cancelled", "payment_captured", "payment_reversed", "payment_voided", "payout", "payout_authorized", "payout_created", "payout_rejected", "payout_requested", "plan_switched", "refund_created", "user_invited", "user_removed"]] = field(default=None, metadata={"wire_name": "activity_type"})
     """Filter by activity type. Supported values:
 
     #### Activity Groups
@@ -4100,6 +4756,7 @@ class ListActivityLogsArgs:
 
     #### Individual Activities
     * `communication_channel_activated`: A communication channel became active
+    * `communication_channel_custom_email_requested`: A merchant requested a custom email sender
     * `dispute_challenged`: The dispute is being challenged by the merchant.
     * `dispute_conceded`: The merchant has conceded the dispute.
     * `dispute_escalated`: The dispute has been escalated to the provider.
@@ -4115,7 +4772,7 @@ class ListActivityLogsArgs:
     * `plan_switched`: The merchant switched their subscription plan.
     * `refund_created`: A refund request was created.
     * `user_invited`: A new user was invited to the merchant team.
-    * `user_removed`: A user was removed from the merchant team. One of: "communication_channel_activated", "dispute", "dispute_challenged", "dispute_conceded", "dispute_escalated", "invitation_accepted", "payment_cancelled", "payment_captured", "payment_reversed", "payment_voided", "payout", "payout_authorized", "payout_created", "payout_rejected", "payout_requested", "plan_switched", "refund_created", "user_invited", "user_removed".
+    * `user_removed`: A user was removed from the merchant team. One of: "communication_channel_activated", "communication_channel_custom_email_requested", "dispute", "dispute_challenged", "dispute_conceded", "dispute_escalated", "invitation_accepted", "payment_cancelled", "payment_captured", "payment_reversed", "payment_voided", "payout", "payout_authorized", "payout_created", "payout_rejected", "payout_requested", "plan_switched", "refund_created", "user_invited", "user_removed".
     """
     actor_email: Optional[str] = field(default=None, metadata={"wire_name": "actor_email"})
     """Filter by dashboard user email of the actor.
@@ -4160,7 +4817,7 @@ class ActivityLogAttributes:
     created_at: float = field(metadata={"wire_name": "created_at"})
     """Unix timestamp when the activity was recorded.
     """
-    activity_type: Literal["COMMUNICATION_CHANNEL_ACTIVATED", "DISPUTE_CHALLENGED", "DISPUTE_CONCEDED", "DISPUTE_ESCALATED", "INVITATION_ACCEPTED", "PAYMENT_CANCELLED", "PAYMENT_CAPTURED", "PAYMENT_REVERSED", "PAYMENT_VOIDED", "PAYOUT_AUTHORIZED", "PAYOUT_CREATED", "PAYOUT_REJECTED", "PAYOUT_REQUESTED", "PLAN_SWITCHED", "REFUND_CREATED", "USER_INVITED", "USER_REMOVED"] = field(metadata={"wire_name": "activity_type"})
+    activity_type: Literal["COMMUNICATION_CHANNEL_ACTIVATED", "COMMUNICATION_CHANNEL_CUSTOM_EMAIL_REQUESTED", "DISPUTE_CHALLENGED", "DISPUTE_CONCEDED", "DISPUTE_ESCALATED", "INVITATION_ACCEPTED", "PAYMENT_CANCELLED", "PAYMENT_CAPTURED", "PAYMENT_REVERSED", "PAYMENT_VOIDED", "PAYOUT_AUTHORIZED", "PAYOUT_CREATED", "PAYOUT_REJECTED", "PAYOUT_REQUESTED", "PLAN_SWITCHED", "REFUND_CREATED", "USER_INVITED", "USER_REMOVED"] = field(metadata={"wire_name": "activity_type"})
     """The activity recorded in the log. Supported values:
 
     #### Activity Groups
@@ -4169,6 +4826,7 @@ class ActivityLogAttributes:
 
     #### Individual Activities
     * `communication_channel_activated`: A communication channel became active
+    * `communication_channel_custom_email_requested`: A merchant requested a custom email sender
     * `dispute_challenged`: The dispute is being challenged by the merchant.
     * `dispute_conceded`: The merchant has conceded the dispute.
     * `dispute_escalated`: The dispute has been escalated to the provider.
@@ -4184,7 +4842,7 @@ class ActivityLogAttributes:
     * `plan_switched`: The merchant switched their subscription plan.
     * `refund_created`: A refund request was created.
     * `user_invited`: A new user was invited to the merchant team.
-    * `user_removed`: A user was removed from the merchant team. One of: "COMMUNICATION_CHANNEL_ACTIVATED", "DISPUTE_CHALLENGED", "DISPUTE_CONCEDED", "DISPUTE_ESCALATED", "INVITATION_ACCEPTED", "PAYMENT_CANCELLED", "PAYMENT_CAPTURED", "PAYMENT_REVERSED", "PAYMENT_VOIDED", "PAYOUT_AUTHORIZED", "PAYOUT_CREATED", "PAYOUT_REJECTED", "PAYOUT_REQUESTED", "PLAN_SWITCHED", "REFUND_CREATED", "USER_INVITED", "USER_REMOVED".
+    * `user_removed`: A user was removed from the merchant team. One of: "COMMUNICATION_CHANNEL_ACTIVATED", "COMMUNICATION_CHANNEL_CUSTOM_EMAIL_REQUESTED", "DISPUTE_CHALLENGED", "DISPUTE_CONCEDED", "DISPUTE_ESCALATED", "INVITATION_ACCEPTED", "PAYMENT_CANCELLED", "PAYMENT_CAPTURED", "PAYMENT_REVERSED", "PAYMENT_VOIDED", "PAYOUT_AUTHORIZED", "PAYOUT_CREATED", "PAYOUT_REJECTED", "PAYOUT_REQUESTED", "PLAN_SWITCHED", "REFUND_CREATED", "USER_INVITED", "USER_REMOVED".
     """
     actor_type: Literal["USER", "API_KEY", "SYSTEM"] = field(metadata={"wire_name": "actor_type"})
     """Whether the action was performed by a dashboard user, an API key, or the system. One of: "USER", "API_KEY", "SYSTEM".
@@ -4392,6 +5050,9 @@ class BatchAttributes:
     error_message: Optional[str] = field(default=None, metadata={"wire_name": "error_message"})
     """The failure reason when prepare or processing did not complete. Included when a background job failed.
     """
+    authorization_status: Optional[Literal["REQUESTED", "APPROVED", "REJECTED"]] = field(default=None, metadata={"wire_name": "authorization_status"})
+    """Where approval of this batch's payouts stands. `REQUESTED` while any payout awaits a decision. Once none does, `APPROVED` when at least one payout was approved (a batch with both outcomes counts as approved), otherwise `REJECTED`. Null when no payout in the batch needed approval. One of: "REQUESTED", "APPROVED", "REJECTED".
+    """
 
     @classmethod
     def _from_dict(cls, d: Dict[str, Any]) -> "BatchAttributes":
@@ -4404,6 +5065,7 @@ class BatchAttributes:
             output_url=d.get("output_url"),
             preview_url=d.get("preview_url"),
             error_message=d.get("error_message"),
+            authorization_status=d.get("authorization_status"),
         )
 
 
@@ -4419,7 +5081,7 @@ class CommunicationChannelAttributes:
     """How messages are delivered on this channel. One of: "email", "sms".
     """
     active: Literal[True, False] = field(metadata={"wire_name": "active"})
-    """Whether this channel is the active channel for its delivery. One of: True, False.
+    """Whether this channel can be used to send. A merchant can have a default and a custom email channel active at the same time. One of: True, False.
     """
     status: Literal["active", "pending_setup", "inactive"] = field(metadata={"wire_name": "status"})
     """The channel status. Custom email stays `pending_setup` until setup is confirmed. One of: "active", "pending_setup", "inactive".
@@ -4440,6 +5102,58 @@ class CommunicationChannelAttributes:
             status=d["status"],
             email=d.get("email"),
             sender_name=d.get("sender_name"),
+        )
+
+
+@dataclass
+class ListContactInvoicesArgs:
+    """ListContactInvoicesArgs holds the arguments for the list-contact-invoices endpoint.
+    """
+
+    per_page: Optional[float] = field(default=None, metadata={"wire_name": "per_page"})
+    """Number of contact invoices to return per page.
+    """
+    after: Optional[str] = field(default=None, metadata={"wire_name": "after"})
+    """Cursor for pagination - return contact invoices created before this invoice UID.
+    """
+    before: Optional[str] = field(default=None, metadata={"wire_name": "before"})
+    """Cursor for pagination - return contact invoices created after this invoice UID.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "ListContactInvoicesArgs":
+        return cls(
+            per_page=d.get("per_page"),
+            after=d.get("after"),
+            before=d.get("before"),
+        )
+
+
+@dataclass
+class ListContactInvoicesByContactArgs:
+    """ListContactInvoicesByContactArgs holds the arguments for the list-contact-invoices-by-contact endpoint.
+    """
+
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact.
+    """
+    per_page: Optional[float] = field(default=None, metadata={"wire_name": "per_page"})
+    """Number of contact invoices to return per page.
+    """
+    after: Optional[str] = field(default=None, metadata={"wire_name": "after"})
+    """Cursor for pagination - return contact invoices created after this invoice UID.
+    """
+    before: Optional[str] = field(default=None, metadata={"wire_name": "before"})
+    """Cursor for pagination - return contact invoices created before this invoice UID.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "ListContactInvoicesByContactArgs":
+        return cls(
+            contact_id=d["contact_id"],
+            per_page=d.get("per_page"),
+            after=d.get("after"),
+            before=d.get("before"),
         )
 
 
@@ -4799,8 +5513,11 @@ class KeyAttributes:
     created_at: float = field(metadata={"wire_name": "created_at"})
     """The timestamp of the key creation as a Unix timestamp.
     """
-    permissions: List[Literal["authorize_payout", "manage_contacts", "manage_developer_settings", "manage_disputes", "manage_payouts", "manage_plan", "manage_settings", "manage_team", "manage_terminals", "manage_transactions", "view_contacts", "view_disputes", "view_payouts", "view_plan", "view_settings", "view_statements", "view_team", "view_transactions"]] = field(metadata={"wire_name": "permissions"})
-    """Permission tokens granted to this key. One of: "authorize_payout", "manage_contacts", "manage_developer_settings", "manage_disputes", "manage_payouts", "manage_plan", "manage_settings", "manage_team", "manage_terminals", "manage_transactions", "view_contacts", "view_disputes", "view_payouts", "view_plan", "view_settings", "view_statements", "view_team", "view_transactions".
+    permissions: List[Literal["authorize_payout", "manage_contact_invoices", "manage_contacts", "manage_developer_settings", "manage_disputes", "manage_payouts", "manage_plan", "manage_settings", "manage_team", "manage_terminals", "manage_transactions", "view_contacts", "view_disputes", "view_payouts", "view_plan", "view_settings", "view_statements", "view_team", "view_transactions"]] = field(metadata={"wire_name": "permissions"})
+    """Permission tokens granted to this key. One of: "authorize_payout", "manage_contact_invoices", "manage_contacts", "manage_developer_settings", "manage_disputes", "manage_payouts", "manage_plan", "manage_settings", "manage_team", "manage_terminals", "manage_transactions", "view_contacts", "view_disputes", "view_payouts", "view_plan", "view_settings", "view_statements", "view_team", "view_transactions".
+    """
+    ip_allowlist: List[str] = field(metadata={"wire_name": "ip_allowlist"})
+    """IPv4 CIDR ranges the key may be used from. If empty, the key can be used from any IP address.
     """
 
     @classmethod
@@ -4812,6 +5529,7 @@ class KeyAttributes:
             revoked=d["revoked"],
             created_at=d["created_at"],
             permissions=d["permissions"],
+            ip_allowlist=d["ip_allowlist"],
         )
 
 
@@ -5466,8 +6184,8 @@ class PlanSkuAttributes:
     code: str = field(metadata={"wire_name": "code"})
     """The code of the SKU.
     """
-    category: Literal["DISPUTE", "INSTALLMENT", "PLAN", "PAYOUT", "REFUND", "METADATA", "VIRTUAL_ACCOUNT", "BANK_ACCOUNT_VALIDATION", "COMMUNICATION", "PAYMENT"] = field(metadata={"wire_name": "category"})
-    """The category of the SKU. I.e. what type of billable it applies to. One of: "DISPUTE", "INSTALLMENT", "PLAN", "PAYOUT", "REFUND", "METADATA", "VIRTUAL_ACCOUNT", "BANK_ACCOUNT_VALIDATION", "COMMUNICATION", "PAYMENT".
+    category: Literal["DISPUTE", "INSTALLMENT", "PLAN", "PAYOUT", "REFUND", "CONTACT_INVOICE", "METADATA", "VIRTUAL_ACCOUNT", "BANK_ACCOUNT_VALIDATION", "COMMUNICATION", "PAYMENT"] = field(metadata={"wire_name": "category"})
+    """The category of the SKU. I.e. what type of billable it applies to. One of: "DISPUTE", "INSTALLMENT", "PLAN", "PAYOUT", "REFUND", "CONTACT_INVOICE", "METADATA", "VIRTUAL_ACCOUNT", "BANK_ACCOUNT_VALIDATION", "COMMUNICATION", "PAYMENT".
     """
     fee_calculation_method: Literal["SUM", "HIGHER_OF", "LOWER_OF"] = field(metadata={"wire_name": "fee_calculation_method"})
     """How unit_price and percentage_fee are combined into a fee for daily statements.
@@ -5655,8 +6373,8 @@ class RoleAttributes:
     custom: Literal[True, False] = field(metadata={"wire_name": "custom"})
     """Indicates whether the role is a custom role created by the merchant or a default system role. One of: True, False.
     """
-    permissions: List[Literal["authorize_payout", "view_team", "view_settings", "view_contacts", "view_transactions", "view_statements", "view_payouts", "view_plan", "view_disputes", "manage_team", "manage_settings", "manage_contacts", "manage_transactions", "manage_payouts", "manage_plan", "manage_developer_settings", "manage_terminals", "manage_disputes"]] = field(metadata={"wire_name": "permissions"})
-    """An array of permissions the role gives. One of: "authorize_payout", "view_team", "view_settings", "view_contacts", "view_transactions", "view_statements", "view_payouts", "view_plan", "view_disputes", "manage_team", "manage_settings", "manage_contacts", "manage_transactions", "manage_payouts", "manage_plan", "manage_developer_settings", "manage_terminals", "manage_disputes".
+    permissions: List[Literal["authorize_payout", "view_team", "view_settings", "view_contacts", "view_transactions", "view_statements", "view_payouts", "view_plan", "view_disputes", "manage_team", "manage_settings", "manage_contacts", "manage_transactions", "manage_payouts", "manage_plan", "manage_developer_settings", "manage_terminals", "manage_disputes", "manage_contact_invoices"]] = field(metadata={"wire_name": "permissions"})
+    """An array of permissions the role gives. One of: "authorize_payout", "view_team", "view_settings", "view_contacts", "view_transactions", "view_statements", "view_payouts", "view_plan", "view_disputes", "manage_team", "manage_settings", "manage_contacts", "manage_transactions", "manage_payouts", "manage_plan", "manage_developer_settings", "manage_terminals", "manage_disputes", "manage_contact_invoices".
     """
 
     @classmethod
@@ -6176,6 +6894,126 @@ class RemoveContactArgs:
 
 
 @dataclass
+class RemoveContactInvoiceArgs:
+    """RemoveContactInvoiceArgs holds the arguments for the remove-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The ID of the contact invoice to remove.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "RemoveContactInvoiceArgs":
+        return cls(
+            invoice_id=d["invoice_id"],
+        )
+
+
+@dataclass
+class RemoveContactInvoiceLineArgs:
+    """RemoveContactInvoiceLineArgs holds the arguments for the remove-contact-invoice-line endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The ID of the contact invoice.
+    """
+    invoice_line_id: str = field(metadata={"wire_name": "invoice_line_id"})
+    """The ID of the line item to remove.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "RemoveContactInvoiceLineArgs":
+        return cls(
+            invoice_id=d["invoice_id"],
+            invoice_line_id=d["invoice_line_id"],
+        )
+
+
+@dataclass
+class RemoveContactInvoiceLineResult:
+    """RemoveContactInvoiceLineResult is the result of the remove-contact-invoice-line endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The unique identifier for the contact invoice.
+    """
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact associated with this invoice.
+    """
+    status: Literal["pending", "due", "paid", "cancelled"] = field(metadata={"wire_name": "status"})
+    """The current status of the invoice. One of: "pending", "due", "paid", "cancelled".
+    """
+    currency: str = field(metadata={"wire_name": "currency"})
+    """The 3-letter ISO currency code (e.g., 'THB').
+    """
+    subtotal: float = field(metadata={"wire_name": "subtotal"})
+    """The sum of all line items before adjustments and taxes, in subunits.
+    """
+    amount_before_vat: float = field(metadata={"wire_name": "amount_before_vat"})
+    """The amount after sequential adjustments but before parallel taxes, in subunits.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The total amount to be paid, in subunits.
+    """
+    adjustments: List[AdjustmentAttributes] = field(metadata={"wire_name": "adjustments"})
+    """The sequential adjustments applied to the subtotal.
+    """
+    auto_send: bool = field(metadata={"wire_name": "auto_send"})
+    """Whether to automatically send the invoice upon finalization.
+    """
+    sent_count: float = field(metadata={"wire_name": "sent_count"})
+    """How many times the invoice has been sent.
+    """
+    created_at: float = field(metadata={"wire_name": "created_at"})
+    """The creation timestamp (Unix timestamp).
+    """
+    lines: List[ContactInvoiceLineAttributes] = field(metadata={"wire_name": "lines"})
+    """The line items associated with this invoice.
+    """
+    taxes: List[ContactInvoiceTaxAttributes] = field(metadata={"wire_name": "taxes"})
+    """The parallel taxes applied to this invoice.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The date when the invoice is due in ISO 8601 format.
+    """
+    billing_address: Optional[Dict[str, Any]] = field(default=None, metadata={"wire_name": "billing_address"})
+    """The snapshotted billing address (available after finalization).
+    """
+    invoice_link_token: Optional[str] = field(default=None, metadata={"wire_name": "invoice_link_token"})
+    """The token for the hosted invoice page (available after finalization).
+    """
+    last_sent_at: Optional[float] = field(default=None, metadata={"wire_name": "last_sent_at"})
+    """When the invoice was last sent (Unix timestamp).
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "RemoveContactInvoiceLineResult":
+        return cls(
+            invoice_id=d["invoice_id"],
+            contact_id=d["contact_id"],
+            status=d["status"],
+            currency=d["currency"],
+            subtotal=d["subtotal"],
+            amount_before_vat=d["amount_before_vat"],
+            amount=d["amount"],
+            adjustments=([AdjustmentAttributes._from_dict(_item) for _item in (_raw_adjustments or [])]) if (_raw_adjustments := d["adjustments"]) is not None else None,
+            auto_send=d["auto_send"],
+            sent_count=d["sent_count"],
+            created_at=d["created_at"],
+            lines=([ContactInvoiceLineAttributes._from_dict(_item) for _item in (_raw_lines or [])]) if (_raw_lines := d["lines"]) is not None else None,
+            taxes=([ContactInvoiceTaxAttributes._from_dict(_item) for _item in (_raw_taxes or [])]) if (_raw_taxes := d["taxes"]) is not None else None,
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            billing_address=d.get("billing_address"),
+            invoice_link_token=d.get("invoice_link_token"),
+            last_sent_at=d.get("last_sent_at"),
+        )
+
+
+@dataclass
 class RemoveFromMetadataSetArgs:
     """RemoveFromMetadataSetArgs holds the arguments for the remove-from-metadata-set endpoint.
     """
@@ -6324,6 +7162,58 @@ class RemoveTerminalArgs:
 
 
 @dataclass
+class RequestCommunicationChannelArgs:
+    """RequestCommunicationChannelArgs holds the arguments for the request-communication-channel endpoint.
+    """
+
+    email: str = field(metadata={"wire_name": "email"})
+    """The sender address, including its domain.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "RequestCommunicationChannelArgs":
+        return cls(
+            email=d["email"],
+        )
+
+
+@dataclass
+class RequestCommunicationChannelResult:
+    """RequestCommunicationChannelResult is the result of the request-communication-channel endpoint.
+    """
+
+    communication_channel_id: str = field(metadata={"wire_name": "communication_channel_id"})
+    """The ID of the communication channel.
+    """
+    delivery: Literal["email", "sms"] = field(metadata={"wire_name": "delivery"})
+    """How messages are delivered on this channel. One of: "email", "sms".
+    """
+    active: Literal[True, False] = field(metadata={"wire_name": "active"})
+    """Whether this channel can be used to send. A merchant can have a default and a custom email channel active at the same time. One of: True, False.
+    """
+    status: Literal["active", "pending_setup", "inactive"] = field(metadata={"wire_name": "status"})
+    """The channel status. Custom email stays `pending_setup` until setup is confirmed. One of: "active", "pending_setup", "inactive".
+    """
+    email: Optional[str] = field(default=None, metadata={"wire_name": "email"})
+    """The from-address for an email channel. Null for SMS.
+    """
+    sender_name: Optional[str] = field(default=None, metadata={"wire_name": "sender_name"})
+    """The sender name for an SMS channel. Null for email.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "RequestCommunicationChannelResult":
+        return cls(
+            communication_channel_id=d["communication_channel_id"],
+            delivery=d["delivery"],
+            active=d["active"],
+            status=d["status"],
+            email=d.get("email"),
+            sender_name=d.get("sender_name"),
+        )
+
+
+@dataclass
 class RequestPaymentArgs:
     """RequestPaymentArgs holds the arguments for the request-payment endpoint.
     """
@@ -6409,6 +7299,106 @@ class RequestPaymentArgs:
             customer_mobile=d.get("customer_mobile"),
             customer_name=d.get("customer_name"),
             save_card=d.get("save_card"),
+        )
+
+
+@dataclass
+class ResendContactInvoiceArgs:
+    """ResendContactInvoiceArgs holds the arguments for the resend-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The ID of the contact invoice to resend.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "ResendContactInvoiceArgs":
+        return cls(
+            invoice_id=d["invoice_id"],
+        )
+
+
+@dataclass
+class ResendContactInvoiceResult:
+    """ResendContactInvoiceResult is the result of the resend-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The unique identifier for the contact invoice.
+    """
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact associated with this invoice.
+    """
+    status: Literal["pending", "due", "paid", "cancelled"] = field(metadata={"wire_name": "status"})
+    """The current status of the invoice. One of: "pending", "due", "paid", "cancelled".
+    """
+    currency: str = field(metadata={"wire_name": "currency"})
+    """The 3-letter ISO currency code (e.g., 'THB').
+    """
+    subtotal: float = field(metadata={"wire_name": "subtotal"})
+    """The sum of all line items before adjustments and taxes, in subunits.
+    """
+    amount_before_vat: float = field(metadata={"wire_name": "amount_before_vat"})
+    """The amount after sequential adjustments but before parallel taxes, in subunits.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The total amount to be paid, in subunits.
+    """
+    adjustments: List[AdjustmentAttributes] = field(metadata={"wire_name": "adjustments"})
+    """The sequential adjustments applied to the subtotal.
+    """
+    auto_send: bool = field(metadata={"wire_name": "auto_send"})
+    """Whether to automatically send the invoice upon finalization.
+    """
+    sent_count: float = field(metadata={"wire_name": "sent_count"})
+    """How many times the invoice has been sent.
+    """
+    created_at: float = field(metadata={"wire_name": "created_at"})
+    """The creation timestamp (Unix timestamp).
+    """
+    lines: List[ContactInvoiceLineAttributes] = field(metadata={"wire_name": "lines"})
+    """The line items associated with this invoice.
+    """
+    taxes: List[ContactInvoiceTaxAttributes] = field(metadata={"wire_name": "taxes"})
+    """The parallel taxes applied to this invoice.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The date when the invoice is due in ISO 8601 format.
+    """
+    billing_address: Optional[Dict[str, Any]] = field(default=None, metadata={"wire_name": "billing_address"})
+    """The snapshotted billing address (available after finalization).
+    """
+    invoice_link_token: Optional[str] = field(default=None, metadata={"wire_name": "invoice_link_token"})
+    """The token for the hosted invoice page (available after finalization).
+    """
+    last_sent_at: Optional[float] = field(default=None, metadata={"wire_name": "last_sent_at"})
+    """When the invoice was last sent (Unix timestamp).
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "ResendContactInvoiceResult":
+        return cls(
+            invoice_id=d["invoice_id"],
+            contact_id=d["contact_id"],
+            status=d["status"],
+            currency=d["currency"],
+            subtotal=d["subtotal"],
+            amount_before_vat=d["amount_before_vat"],
+            amount=d["amount"],
+            adjustments=([AdjustmentAttributes._from_dict(_item) for _item in (_raw_adjustments or [])]) if (_raw_adjustments := d["adjustments"]) is not None else None,
+            auto_send=d["auto_send"],
+            sent_count=d["sent_count"],
+            created_at=d["created_at"],
+            lines=([ContactInvoiceLineAttributes._from_dict(_item) for _item in (_raw_lines or [])]) if (_raw_lines := d["lines"]) is not None else None,
+            taxes=([ContactInvoiceTaxAttributes._from_dict(_item) for _item in (_raw_taxes or [])]) if (_raw_taxes := d["taxes"]) is not None else None,
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            billing_address=d.get("billing_address"),
+            invoice_link_token=d.get("invoice_link_token"),
+            last_sent_at=d.get("last_sent_at"),
         )
 
 
@@ -6654,6 +7644,9 @@ class RetrieveCheckoutResult:
     installation_id: str = field(metadata={"wire_name": "installation_id"})
     """The unique identifier of the merchant installation associated with this checkout
     """
+    capture: bool = field(metadata={"wire_name": "capture"})
+    """Whether the payment from this checkout is captured automatically. Installments and other payment methods that do not support authorization are always captured.
+    """
     redirect_url: str = field(metadata={"wire_name": "redirect_url"})
     """The URL where the customer will be redirected to make payment
     """
@@ -6686,6 +7679,7 @@ class RetrieveCheckoutResult:
             amount=d["amount"],
             currency=d["currency"],
             installation_id=d["installation_id"],
+            capture=d["capture"],
             redirect_url=d["redirect_url"],
             interest_bearer=d.get("interest_bearer"),
             customer_id=d.get("customer_id"),
@@ -7954,7 +8948,7 @@ class SendPayoutToContactArgs:
     mobile_number: Optional[str] = field(default=None, metadata={"wire_name": "mobile_number"})
     """The recipient's mobile number for PromptPay payouts. Required when `payout_method` is `mobile_number`.
     Accepts local format (e.g. `0812223333`) or E.164 format (e.g. `+66812223333`).
-    Dashes and spaces are accepted and will be stripped automatically (e.g. `081-222-3333`).
+    Any character other than a digit is removed automatically, including spaces, dashes, symbols and letters (e.g. `081-222-3333`).
     If no country prefix is provided, it is inferred from the provider's country.
     """
     national_id: Optional[str] = field(default=None, metadata={"wire_name": "national_id"})
@@ -7969,7 +8963,7 @@ class SendPayoutToContactArgs:
     Blank or whitespace-only values are stored as null.
     """
     recipient_mobile: Optional[str] = field(default=None, metadata={"wire_name": "recipient_mobile"})
-    """The recipient's mobile number. If provided and `update_contact` is true (the default), the contact's mobile number is updated to this value. Dashes and spaces are accepted and will be stripped automatically.
+    """The recipient's mobile number. If provided and `update_contact` is true (the default), the contact's mobile number is updated to this value. Any character other than a digit is removed automatically, including spaces, dashes, symbols and letters.
     """
     recipient_name: Optional[str] = field(default=None, metadata={"wire_name": "recipient_name"})
     """The recipient's name. If provided and `update_contact` is true (the default), the contact's name is updated to this value.
@@ -8147,6 +9141,11 @@ class StartCheckoutArgs:
     interest_bearer: Optional[Literal["customer", "merchant"]] = field(default=None, metadata={"wire_name": "interest_bearer"})
     """Overrides who bears installment interest for this checkout. When omitted, the merchant's configured default is used. One of: "customer", "merchant".
     """
+    capture: Optional[Literal[True, False]] = field(default=None, metadata={"wire_name": "capture"})
+    """If false, supported card payments are authorized without capture, so you can
+    capture them later with `capture-payment`. Installments and other payment
+    methods that do not support authorization are always captured. Defaults to true. One of: True, False.
+    """
     external_id: Optional[str] = field(default=None, metadata={"wire_name": "external_id"})
     """Your unique reference for this checkout, such as an order or invoice number.
     It is copied onto the payment when the customer completes checkout, so you
@@ -8185,6 +9184,7 @@ class StartCheckoutArgs:
             currency=d["currency"],
             return_url=d["return_url"],
             interest_bearer=d.get("interest_bearer"),
+            capture=d.get("capture"),
             external_id=d.get("external_id"),
             customer_id=d.get("customer_id"),
             customer_email=d.get("customer_email"),
@@ -8209,6 +9209,9 @@ class StartCheckoutResult:
     """
     installation_id: str = field(metadata={"wire_name": "installation_id"})
     """The unique identifier of the merchant installation associated with this checkout
+    """
+    capture: bool = field(metadata={"wire_name": "capture"})
+    """Whether the payment from this checkout is captured automatically. Installments and other payment methods that do not support authorization are always captured.
     """
     redirect_url: str = field(metadata={"wire_name": "redirect_url"})
     """The URL where the customer will be redirected to make payment
@@ -8242,6 +9245,7 @@ class StartCheckoutResult:
             amount=d["amount"],
             currency=d["currency"],
             installation_id=d["installation_id"],
+            capture=d["capture"],
             redirect_url=d["redirect_url"],
             interest_bearer=d.get("interest_bearer"),
             customer_id=d.get("customer_id"),
@@ -8734,7 +9738,7 @@ class UpdateContactArgs:
     """The new email address for the contact. Optional but must be unique if provided.
     """
     contact_mobile: Optional[str] = field(default=None, metadata={"wire_name": "contact_mobile"})
-    """The new mobile number for the contact. Optional but must be unique if provided. Dashes and spaces are accepted and will be stripped automatically.
+    """The new mobile number for the contact. Optional but must be unique if provided. Any character other than a digit is removed automatically, including spaces, dashes, symbols and letters.
     """
     contact_name: Optional[str] = field(default=None, metadata={"wire_name": "contact_name"})
     """The name of the contact. Optional.
@@ -8751,6 +9755,246 @@ class UpdateContactArgs:
             contact_mobile=d.get("contact_mobile"),
             contact_name=d.get("contact_name"),
             favorite=d.get("favorite"),
+        )
+
+
+@dataclass
+class UpdateContactInvoiceArgs:
+    """UpdateContactInvoiceArgs holds the arguments for the update-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The ID of the contact invoice.
+    """
+    currency: Optional[str] = field(default=None, metadata={"wire_name": "currency"})
+    """The currency for the invoice. Supported currencies: THB, USD.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number. Must be unique per merchant.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The due date in YYYY-MM-DD format.
+    """
+    adjustments: Optional[List[Any]] = field(default=None, metadata={"wire_name": "adjustments"})
+    """Array of adjustments: { label: string, percentage: float, behavior: 'add'|'deduct' }
+    """
+    taxes: Optional[List[Any]] = field(default=None, metadata={"wire_name": "taxes"})
+    """Complete replacement tax configuration: { type: 'VAT'|'WHT', rate: number }. VAT is added and WHT is deducted; both are non-inclusive.
+    """
+    auto_send: Optional[bool] = field(default=None, metadata={"wire_name": "auto_send"})
+    """Whether to send the invoice automatically upon finalization.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "UpdateContactInvoiceArgs":
+        return cls(
+            invoice_id=d["invoice_id"],
+            currency=d.get("currency"),
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            adjustments=d.get("adjustments"),
+            taxes=d.get("taxes"),
+            auto_send=d.get("auto_send"),
+        )
+
+
+@dataclass
+class UpdateContactInvoiceResult:
+    """UpdateContactInvoiceResult is the result of the update-contact-invoice endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The unique identifier for the contact invoice.
+    """
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact associated with this invoice.
+    """
+    status: Literal["pending", "due", "paid", "cancelled"] = field(metadata={"wire_name": "status"})
+    """The current status of the invoice. One of: "pending", "due", "paid", "cancelled".
+    """
+    currency: str = field(metadata={"wire_name": "currency"})
+    """The 3-letter ISO currency code (e.g., 'THB').
+    """
+    subtotal: float = field(metadata={"wire_name": "subtotal"})
+    """The sum of all line items before adjustments and taxes, in subunits.
+    """
+    amount_before_vat: float = field(metadata={"wire_name": "amount_before_vat"})
+    """The amount after sequential adjustments but before parallel taxes, in subunits.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The total amount to be paid, in subunits.
+    """
+    adjustments: List[AdjustmentAttributes] = field(metadata={"wire_name": "adjustments"})
+    """The sequential adjustments applied to the subtotal.
+    """
+    auto_send: bool = field(metadata={"wire_name": "auto_send"})
+    """Whether to automatically send the invoice upon finalization.
+    """
+    sent_count: float = field(metadata={"wire_name": "sent_count"})
+    """How many times the invoice has been sent.
+    """
+    created_at: float = field(metadata={"wire_name": "created_at"})
+    """The creation timestamp (Unix timestamp).
+    """
+    lines: List[ContactInvoiceLineAttributes] = field(metadata={"wire_name": "lines"})
+    """The line items associated with this invoice.
+    """
+    taxes: List[ContactInvoiceTaxAttributes] = field(metadata={"wire_name": "taxes"})
+    """The parallel taxes applied to this invoice.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The date when the invoice is due in ISO 8601 format.
+    """
+    billing_address: Optional[Dict[str, Any]] = field(default=None, metadata={"wire_name": "billing_address"})
+    """The snapshotted billing address (available after finalization).
+    """
+    invoice_link_token: Optional[str] = field(default=None, metadata={"wire_name": "invoice_link_token"})
+    """The token for the hosted invoice page (available after finalization).
+    """
+    last_sent_at: Optional[float] = field(default=None, metadata={"wire_name": "last_sent_at"})
+    """When the invoice was last sent (Unix timestamp).
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "UpdateContactInvoiceResult":
+        return cls(
+            invoice_id=d["invoice_id"],
+            contact_id=d["contact_id"],
+            status=d["status"],
+            currency=d["currency"],
+            subtotal=d["subtotal"],
+            amount_before_vat=d["amount_before_vat"],
+            amount=d["amount"],
+            adjustments=([AdjustmentAttributes._from_dict(_item) for _item in (_raw_adjustments or [])]) if (_raw_adjustments := d["adjustments"]) is not None else None,
+            auto_send=d["auto_send"],
+            sent_count=d["sent_count"],
+            created_at=d["created_at"],
+            lines=([ContactInvoiceLineAttributes._from_dict(_item) for _item in (_raw_lines or [])]) if (_raw_lines := d["lines"]) is not None else None,
+            taxes=([ContactInvoiceTaxAttributes._from_dict(_item) for _item in (_raw_taxes or [])]) if (_raw_taxes := d["taxes"]) is not None else None,
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            billing_address=d.get("billing_address"),
+            invoice_link_token=d.get("invoice_link_token"),
+            last_sent_at=d.get("last_sent_at"),
+        )
+
+
+@dataclass
+class UpdateContactInvoiceLineArgs:
+    """UpdateContactInvoiceLineArgs holds the arguments for the update-contact-invoice-line endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The ID of the contact invoice.
+    """
+    invoice_line_id: str = field(metadata={"wire_name": "invoice_line_id"})
+    """The ID of the line item to update.
+    """
+    description: Optional[str] = field(default=None, metadata={"wire_name": "description"})
+    """Description of the item or service.
+    """
+    quantity: Optional[float] = field(default=None, metadata={"wire_name": "quantity"})
+    """Quantity of the item.
+    """
+    unit_price: Optional[float] = field(default=None, metadata={"wire_name": "unit_price"})
+    """Unit price in subunits.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "UpdateContactInvoiceLineArgs":
+        return cls(
+            invoice_id=d["invoice_id"],
+            invoice_line_id=d["invoice_line_id"],
+            description=d.get("description"),
+            quantity=d.get("quantity"),
+            unit_price=d.get("unit_price"),
+        )
+
+
+@dataclass
+class UpdateContactInvoiceLineResult:
+    """UpdateContactInvoiceLineResult is the result of the update-contact-invoice-line endpoint.
+    """
+
+    invoice_id: str = field(metadata={"wire_name": "invoice_id"})
+    """The unique identifier for the contact invoice.
+    """
+    contact_id: str = field(metadata={"wire_name": "contact_id"})
+    """The ID of the contact associated with this invoice.
+    """
+    status: Literal["pending", "due", "paid", "cancelled"] = field(metadata={"wire_name": "status"})
+    """The current status of the invoice. One of: "pending", "due", "paid", "cancelled".
+    """
+    currency: str = field(metadata={"wire_name": "currency"})
+    """The 3-letter ISO currency code (e.g., 'THB').
+    """
+    subtotal: float = field(metadata={"wire_name": "subtotal"})
+    """The sum of all line items before adjustments and taxes, in subunits.
+    """
+    amount_before_vat: float = field(metadata={"wire_name": "amount_before_vat"})
+    """The amount after sequential adjustments but before parallel taxes, in subunits.
+    """
+    amount: float = field(metadata={"wire_name": "amount"})
+    """The total amount to be paid, in subunits.
+    """
+    adjustments: List[AdjustmentAttributes] = field(metadata={"wire_name": "adjustments"})
+    """The sequential adjustments applied to the subtotal.
+    """
+    auto_send: bool = field(metadata={"wire_name": "auto_send"})
+    """Whether to automatically send the invoice upon finalization.
+    """
+    sent_count: float = field(metadata={"wire_name": "sent_count"})
+    """How many times the invoice has been sent.
+    """
+    created_at: float = field(metadata={"wire_name": "created_at"})
+    """The creation timestamp (Unix timestamp).
+    """
+    lines: List[ContactInvoiceLineAttributes] = field(metadata={"wire_name": "lines"})
+    """The line items associated with this invoice.
+    """
+    taxes: List[ContactInvoiceTaxAttributes] = field(metadata={"wire_name": "taxes"})
+    """The parallel taxes applied to this invoice.
+    """
+    number: Optional[str] = field(default=None, metadata={"wire_name": "number"})
+    """The manual invoice number.
+    """
+    due_date: Optional[str] = field(default=None, metadata={"wire_name": "due_date"})
+    """The date when the invoice is due in ISO 8601 format.
+    """
+    billing_address: Optional[Dict[str, Any]] = field(default=None, metadata={"wire_name": "billing_address"})
+    """The snapshotted billing address (available after finalization).
+    """
+    invoice_link_token: Optional[str] = field(default=None, metadata={"wire_name": "invoice_link_token"})
+    """The token for the hosted invoice page (available after finalization).
+    """
+    last_sent_at: Optional[float] = field(default=None, metadata={"wire_name": "last_sent_at"})
+    """When the invoice was last sent (Unix timestamp).
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "UpdateContactInvoiceLineResult":
+        return cls(
+            invoice_id=d["invoice_id"],
+            contact_id=d["contact_id"],
+            status=d["status"],
+            currency=d["currency"],
+            subtotal=d["subtotal"],
+            amount_before_vat=d["amount_before_vat"],
+            amount=d["amount"],
+            adjustments=([AdjustmentAttributes._from_dict(_item) for _item in (_raw_adjustments or [])]) if (_raw_adjustments := d["adjustments"]) is not None else None,
+            auto_send=d["auto_send"],
+            sent_count=d["sent_count"],
+            created_at=d["created_at"],
+            lines=([ContactInvoiceLineAttributes._from_dict(_item) for _item in (_raw_lines or [])]) if (_raw_lines := d["lines"]) is not None else None,
+            taxes=([ContactInvoiceTaxAttributes._from_dict(_item) for _item in (_raw_taxes or [])]) if (_raw_taxes := d["taxes"]) is not None else None,
+            number=d.get("number"),
+            due_date=d.get("due_date"),
+            billing_address=d.get("billing_address"),
+            invoice_link_token=d.get("invoice_link_token"),
+            last_sent_at=d.get("last_sent_at"),
         )
 
 
@@ -8914,12 +10158,20 @@ class UpdateKeyArgs:
     name: str = field(metadata={"wire_name": "name"})
     """The new descriptive name for the key. Choose a name that clearly identifies the key's purpose and usage context.
     """
+    ip_allowlist: Optional[List[Any]] = field(default=None, metadata={"wire_name": "ip_allowlist"})
+    """The complete list of IPv4 CIDR ranges (e.g. `203.0.113.0/24`, or a single address such as
+    `198.51.100.7`, which is treated as `/32`) the key may be used from. Up to 10 ranges are allowed.
+    You can pass an array or a comma-separated string (e.g. `203.0.113.0/24,198.51.100.7`).
+    IPv6 is not supported. Replaces the existing list; an empty array removes the restriction. If omitted,
+    the existing list is unchanged.
+    """
 
     @classmethod
     def _from_dict(cls, d: Dict[str, Any]) -> "UpdateKeyArgs":
         return cls(
             key_id=d["key_id"],
             name=d["name"],
+            ip_allowlist=d.get("ip_allowlist"),
         )
 
 
@@ -9373,6 +10625,37 @@ class Client:
         result = self._raw.call("add-contact", raw_args)
         return cast(str, result)
 
+    def add_contact_invoice(self, args: AddContactInvoiceArgs) -> AddContactInvoiceResult:
+        """## Add contact invoice
+
+        Creates a new draft contact invoice. The invoice starts in `pending` state.
+        Adjustments and supported taxes can be configured when the invoice is created.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact was not found.
+            webfunction.BadRequestError: code "VALIDATION_ERROR" - Validation failed for the provided attributes.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("add-contact-invoice", raw_args)
+        return AddContactInvoiceResult._from_dict(result)
+
+    def add_contact_invoice_line(self, args: AddContactInvoiceLineArgs) -> AddContactInvoiceLineResult:
+        """## Add contact invoice line
+
+        Adds a new line item to a pending contact invoice.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - The invoice is locked and cannot be modified.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("add-contact-invoice-line", raw_args)
+        return AddContactInvoiceLineResult._from_dict(result)
+
     def add_key_person(self, args: AddKeyPersonArgs) -> str:
         """## Add a key person
 
@@ -9411,6 +10694,8 @@ class Client:
 
         Create a new payment link that can be shared with customers to collect payments.
         A payment link is a unique URL that redirects customers to a hosted checkout page.
+
+        By default the merchant sets the amount. Pass `amount_type: customer_entered` to let the customer enter it on the checkout page instead.
 
         If no `installation_*` attributes are provided, the merchant's default link installation will be used.
         If any `installation_*` attributes (like `installation_email_capture`) are provided,
@@ -9763,6 +11048,20 @@ class Client:
         result = self._raw.call("disconnect-webhook", raw_args)
         return cast(bool, result)
 
+    def duplicate_contact_invoice(self, args: DuplicateContactInvoiceArgs) -> DuplicateContactInvoiceResult:
+        """## Duplicate contact invoice
+
+        Creates a new pending copy of an existing contact invoice. The number and delivery history are cleared.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("duplicate-contact-invoice", raw_args)
+        return DuplicateContactInvoiceResult._from_dict(result)
+
     def enable_installation(self, args: EnableInstallationArgs) -> bool:
         """## Enable an SDK installation
 
@@ -9987,6 +11286,22 @@ class Client:
         assert isinstance(result, webfunction.Page)
         return TypedPage(result, lambda v: TopupAttributes._from_dict(v))
 
+    def finalize_contact_invoice(self, args: FinalizeContactInvoiceArgs) -> FinalizeContactInvoiceResult:
+        """## Finalize contact invoice
+
+        Finalizes a pending contact invoice, transitioning its status to `due`.
+        This action snapshots the billing address, generates a secure link, and locks the invoice.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.BadRequestError: code "VALIDATION_ERROR" - Finalization failed (e.g., missing invoice number or amount below minimum).
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("finalize-contact-invoice", raw_args)
+        return FinalizeContactInvoiceResult._from_dict(result)
+
     def find_bank_account(self, args: FindBankAccountArgs) -> FindBankAccountResult:
         """## Find bank account
 
@@ -10009,7 +11324,7 @@ class Client:
 
         Retrieve a batch by ID, including its current status, any prepare or processing error,
         the preview download URL when prepare has completed, and the result download URL when
-        processing has completed. `awaiting_authorization` is true when any payout in the batch is still requested.
+        processing has completed. `awaiting_authorization` is true when any payout in the batch is still requested, and `authorization_status` says whether the batch's payouts are requested, approved or rejected.
 
         Raises:
             webfunction.BadRequestError: code "NOT_FOUND" - The batch was not found.
@@ -10053,6 +11368,20 @@ class Client:
         raw_args = _to_args_dict(args)
         result = self._raw.call("find-communication-delivery", raw_args)
         return FindCommunicationDeliveryResult._from_dict(result)
+
+    def find_contact_invoice(self, args: FindContactInvoiceArgs) -> FindContactInvoiceResult:
+        """## Find contact invoice
+
+        Retrieves a single contact invoice by its UID, including all line items and taxes.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("find-contact-invoice", raw_args)
+        return FindContactInvoiceResult._from_dict(result)
 
     def find_dispute(self, args: FindDisputeArgs) -> FindDisputeResult:
         """## Find dispute
@@ -10434,7 +11763,7 @@ class Client:
 
         Returns a paginated list of batches for the authenticated merchant, newest first.
         A caller only receives batch types their permissions allow.
-        `awaiting_authorization` is true when any payout in the batch is still requested.
+        `awaiting_authorization` is true when any payout in the batch is still requested, and `authorization_status` says whether the batch's payouts are requested, approved or rejected.
 
         Optionally filter by `type` to return only batches of that kind (for example `PAYMENT_LINK`).
 
@@ -10461,6 +11790,35 @@ class Client:
         raw_args: Dict[str, Any] = {}
         result = self._raw.call("list-communication-channels", raw_args)
         return [CommunicationChannelAttributes._from_dict(_item) for _item in (result or [])]
+
+    def list_contact_invoices(self, args: Optional[ListContactInvoicesArgs] = None) -> "TypedPage[Any]":
+        """## List contact invoices
+
+        Lists all contact invoices for the current merchant, ordered by creation date (newest first).
+
+        Raises:
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args) if args is not None else {}
+        result = self._raw.call("list-contact-invoices", raw_args)
+        assert isinstance(result, webfunction.Page)
+        return TypedPage(result, lambda v: v)
+
+    def list_contact_invoices_by_contact(self, args: ListContactInvoicesByContactArgs) -> "TypedPage[Any]":
+        """## List contact invoices by contact
+
+        Lists all contact invoices for a specific contact, ordered by creation date (newest first).
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact was not found.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("list-contact-invoices-by-contact", raw_args)
+        assert isinstance(result, webfunction.Page)
+        return TypedPage(result, lambda v: v)
 
     def list_contacts(self, args: Optional[ListContactsArgs] = None) -> "TypedPage[ContactAttributes]":
         """## List contacts
@@ -11132,6 +12490,36 @@ class Client:
         result = self._raw.call("remove-contact", raw_args)
         return cast(bool, result)
 
+    def remove_contact_invoice(self, args: RemoveContactInvoiceArgs) -> bool:
+        """## Remove contact invoice
+
+        Deletes a pending contact invoice. If the invoice is not in `pending` state, it cannot be deleted.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - The contact invoice is not in pending state and cannot be deleted.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("remove-contact-invoice", raw_args)
+        return cast(bool, result)
+
+    def remove_contact_invoice_line(self, args: RemoveContactInvoiceLineArgs) -> RemoveContactInvoiceLineResult:
+        """## Remove contact invoice line
+
+        Removes a line item from a pending contact invoice.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice or line item was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - The invoice is locked and cannot be modified.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("remove-contact-invoice-line", raw_args)
+        return RemoveContactInvoiceLineResult._from_dict(result)
+
     def remove_from_metadata_set(self, args: RemoveFromMetadataSetArgs) -> bool:
         """## Remove from metadata set
 
@@ -11288,6 +12676,30 @@ class Client:
         result = self._raw.call("remove-terminal", raw_args)
         return cast(bool, result)
 
+    def request_communication_channel(self, args: RequestCommunicationChannelArgs) -> RequestCommunicationChannelResult:
+        """## Request a communication channel
+
+        Requests a custom email sender for this merchant. The channel starts with status
+        `pending_setup` and cannot send until Reservepay confirms the setup. Once confirmed,
+        it is active alongside the default Reservepay sender, and either can be used to send.
+
+        A merchant has one custom email sender. Once it is requested, the address can only
+        be changed through support, including while the channel is `pending_setup`.
+
+        Only email senders can be requested. SMS channels are set up through support.
+
+        Only live merchants can request a custom email sender. Test merchants send with
+        the Reservepay default sender.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_ALLOWED" - Custom email senders can only be requested by live merchants. This error occurs when the authenticated merchant is a test merchant.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("request-communication-channel", raw_args)
+        return RequestCommunicationChannelResult._from_dict(result)
+
     def request_payment(self, args: RequestPaymentArgs) -> str:
         """## Request a payment
 
@@ -11317,6 +12729,21 @@ class Client:
         raw_args = _to_args_dict(args)
         result = self._raw.call("request-payment", raw_args)
         return cast(str, result)
+
+    def resend_contact_invoice(self, args: ResendContactInvoiceArgs) -> ResendContactInvoiceResult:
+        """## Resend contact invoice
+
+        Manually triggers a resend of the contact invoice. This updates the `sent_count` and `last_sent_at` timestamp.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - Only finalized (due) or paid invoices can be sent.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("resend-contact-invoice", raw_args)
+        return ResendContactInvoiceResult._from_dict(result)
 
     def reset_terminal(self, args: ResetTerminalArgs) -> bool:
         """## Reset a terminal
@@ -11883,7 +13310,7 @@ class Client:
             webfunction.BadRequestError: code "NOT_FOUND" - No contact found with the provided recipient_id, the bank account does not exist or does not belong to the contact, or the payout method is not configured for this merchant.
             webfunction.BadRequestError: code "INVALID_OPERATION" - The contact does not have a primary bank account. Please specify a bank_account_id.
             webfunction.BadRequestError: code "INSUFFICIENT_BALANCE" - The merchant does not have sufficient balance to complete this payout. The requested amount exceeds the available balance in the merchant's account.
-            webfunction.BadRequestError: code "INVALID_MOBILE_NUMBER" - The mobile number must be a valid local number (e.g. 0812223333) or E.164 number (e.g. +66812223333).
+            webfunction.BadRequestError: code "INVALID_MOBILE_NUMBER" - The mobile number is invalid. It must contain digits, and be a valid local number (e.g. 0812223333) or E.164 number (e.g. +66812223333).
             webfunction.BadRequestError: code "INVALID_NATIONAL_ID" - The national ID must be exactly 13 digits.
             webfunction.BadRequestError: code "INVALID_AMOUNT" - The payout amount exceeds the merchant or payout method limits.
             webfunction.BadRequestError: code "PAYOUTS_BLOCKED" - Payouts are currently blocked for this merchant.
@@ -12323,6 +13750,38 @@ class Client:
         result = self._raw.call("update-contact", raw_args)
         return cast(bool, result)
 
+    def update_contact_invoice(self, args: UpdateContactInvoiceArgs) -> UpdateContactInvoiceResult:
+        """## Update contact invoice
+
+        Updates the header attributes of a pending contact invoice.
+        If the invoice is already finalized (status is not `pending`), this service will raise an error.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - The contact invoice is not in pending state and cannot be modified.
+            webfunction.BadRequestError: code "VALIDATION_ERROR" - Validation failed for the provided attributes.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("update-contact-invoice", raw_args)
+        return UpdateContactInvoiceResult._from_dict(result)
+
+    def update_contact_invoice_line(self, args: UpdateContactInvoiceLineArgs) -> UpdateContactInvoiceLineResult:
+        """## Update contact invoice line
+
+        Updates an existing line item in a pending contact invoice.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice or line item was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - The invoice is locked and cannot be modified.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("update-contact-invoice-line", raw_args)
+        return UpdateContactInvoiceLineResult._from_dict(result)
+
     def update_individual_details(self, args: UpdateIndividualDetailsArgs) -> bool:
         """## Update individual details
 
@@ -12364,13 +13823,20 @@ class Client:
     def update_key(self, args: UpdateKeyArgs) -> bool:
         """## Update an API key
 
-        Update the name of an existing API key for your merchant account. This allows you to change the descriptive
-        name that helps identify the key's purpose.
+        Update the name and, optionally, the IP allowlist of an existing API key for your merchant account.
+        The name is a descriptive label that helps identify the key's purpose.
 
-        The key's actual value and functionality remain unchanged - only the display name is modified.
+        The key's actual value and permissions remain unchanged. If you supply `ip_allowlist`, it replaces the
+        key's current list of allowed IPv4 CIDR ranges, so you can use it to add, edit or remove ranges. Send an
+        empty array to remove the restriction entirely. If you omit `ip_allowlist`, the current list is left
+        untouched. Once a key has an allowlist, requests made with it from any other IP address are rejected.
+
+        Changing `ip_allowlist` is a sensitive operation and requires an authenticated user session. Requests authenticated with an API key can still rename a key, but are rejected with
+        `FORBIDDEN` if they supply `ip_allowlist`.
 
         Raises:
             webfunction.BadRequestError: code "NOT_FOUND" - This error occurs when no active API key with the provided ID exists in your merchant account.
+            webfunction.BadRequestError: code "FORBIDDEN" - This error occurs when `ip_allowlist` is supplied on a request authenticated with an API key rather than a user session.
             webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
             webfunction.JsonParseError: if the response body isn't valid JSON
         """
@@ -12582,6 +14048,37 @@ class AsyncClient:
         result = await self._raw.call("add-contact", raw_args)
         return cast(str, result)
 
+    async def add_contact_invoice(self, args: AddContactInvoiceArgs) -> AddContactInvoiceResult:
+        """## Add contact invoice
+
+        Creates a new draft contact invoice. The invoice starts in `pending` state.
+        Adjustments and supported taxes can be configured when the invoice is created.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact was not found.
+            webfunction.BadRequestError: code "VALIDATION_ERROR" - Validation failed for the provided attributes.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("add-contact-invoice", raw_args)
+        return AddContactInvoiceResult._from_dict(result)
+
+    async def add_contact_invoice_line(self, args: AddContactInvoiceLineArgs) -> AddContactInvoiceLineResult:
+        """## Add contact invoice line
+
+        Adds a new line item to a pending contact invoice.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - The invoice is locked and cannot be modified.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("add-contact-invoice-line", raw_args)
+        return AddContactInvoiceLineResult._from_dict(result)
+
     async def add_key_person(self, args: AddKeyPersonArgs) -> str:
         """## Add a key person
 
@@ -12620,6 +14117,8 @@ class AsyncClient:
 
         Create a new payment link that can be shared with customers to collect payments.
         A payment link is a unique URL that redirects customers to a hosted checkout page.
+
+        By default the merchant sets the amount. Pass `amount_type: customer_entered` to let the customer enter it on the checkout page instead.
 
         If no `installation_*` attributes are provided, the merchant's default link installation will be used.
         If any `installation_*` attributes (like `installation_email_capture`) are provided,
@@ -12972,6 +14471,20 @@ class AsyncClient:
         result = await self._raw.call("disconnect-webhook", raw_args)
         return cast(bool, result)
 
+    async def duplicate_contact_invoice(self, args: DuplicateContactInvoiceArgs) -> DuplicateContactInvoiceResult:
+        """## Duplicate contact invoice
+
+        Creates a new pending copy of an existing contact invoice. The number and delivery history are cleared.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("duplicate-contact-invoice", raw_args)
+        return DuplicateContactInvoiceResult._from_dict(result)
+
     async def enable_installation(self, args: EnableInstallationArgs) -> bool:
         """## Enable an SDK installation
 
@@ -13196,6 +14709,22 @@ class AsyncClient:
         assert isinstance(result, webfunction.AsyncPage)
         return AsyncTypedPage(result, lambda v: TopupAttributes._from_dict(v))
 
+    async def finalize_contact_invoice(self, args: FinalizeContactInvoiceArgs) -> FinalizeContactInvoiceResult:
+        """## Finalize contact invoice
+
+        Finalizes a pending contact invoice, transitioning its status to `due`.
+        This action snapshots the billing address, generates a secure link, and locks the invoice.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.BadRequestError: code "VALIDATION_ERROR" - Finalization failed (e.g., missing invoice number or amount below minimum).
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("finalize-contact-invoice", raw_args)
+        return FinalizeContactInvoiceResult._from_dict(result)
+
     async def find_bank_account(self, args: FindBankAccountArgs) -> FindBankAccountResult:
         """## Find bank account
 
@@ -13218,7 +14747,7 @@ class AsyncClient:
 
         Retrieve a batch by ID, including its current status, any prepare or processing error,
         the preview download URL when prepare has completed, and the result download URL when
-        processing has completed. `awaiting_authorization` is true when any payout in the batch is still requested.
+        processing has completed. `awaiting_authorization` is true when any payout in the batch is still requested, and `authorization_status` says whether the batch's payouts are requested, approved or rejected.
 
         Raises:
             webfunction.BadRequestError: code "NOT_FOUND" - The batch was not found.
@@ -13262,6 +14791,20 @@ class AsyncClient:
         raw_args = _to_args_dict(args)
         result = await self._raw.call("find-communication-delivery", raw_args)
         return FindCommunicationDeliveryResult._from_dict(result)
+
+    async def find_contact_invoice(self, args: FindContactInvoiceArgs) -> FindContactInvoiceResult:
+        """## Find contact invoice
+
+        Retrieves a single contact invoice by its UID, including all line items and taxes.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("find-contact-invoice", raw_args)
+        return FindContactInvoiceResult._from_dict(result)
 
     async def find_dispute(self, args: FindDisputeArgs) -> FindDisputeResult:
         """## Find dispute
@@ -13643,7 +15186,7 @@ class AsyncClient:
 
         Returns a paginated list of batches for the authenticated merchant, newest first.
         A caller only receives batch types their permissions allow.
-        `awaiting_authorization` is true when any payout in the batch is still requested.
+        `awaiting_authorization` is true when any payout in the batch is still requested, and `authorization_status` says whether the batch's payouts are requested, approved or rejected.
 
         Optionally filter by `type` to return only batches of that kind (for example `PAYMENT_LINK`).
 
@@ -13670,6 +15213,35 @@ class AsyncClient:
         raw_args: Dict[str, Any] = {}
         result = await self._raw.call("list-communication-channels", raw_args)
         return [CommunicationChannelAttributes._from_dict(_item) for _item in (result or [])]
+
+    async def list_contact_invoices(self, args: Optional[ListContactInvoicesArgs] = None) -> "AsyncTypedPage[Any]":
+        """## List contact invoices
+
+        Lists all contact invoices for the current merchant, ordered by creation date (newest first).
+
+        Raises:
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args) if args is not None else {}
+        result = await self._raw.call("list-contact-invoices", raw_args)
+        assert isinstance(result, webfunction.AsyncPage)
+        return AsyncTypedPage(result, lambda v: v)
+
+    async def list_contact_invoices_by_contact(self, args: ListContactInvoicesByContactArgs) -> "AsyncTypedPage[Any]":
+        """## List contact invoices by contact
+
+        Lists all contact invoices for a specific contact, ordered by creation date (newest first).
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact was not found.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("list-contact-invoices-by-contact", raw_args)
+        assert isinstance(result, webfunction.AsyncPage)
+        return AsyncTypedPage(result, lambda v: v)
 
     async def list_contacts(self, args: Optional[ListContactsArgs] = None) -> "AsyncTypedPage[ContactAttributes]":
         """## List contacts
@@ -14341,6 +15913,36 @@ class AsyncClient:
         result = await self._raw.call("remove-contact", raw_args)
         return cast(bool, result)
 
+    async def remove_contact_invoice(self, args: RemoveContactInvoiceArgs) -> bool:
+        """## Remove contact invoice
+
+        Deletes a pending contact invoice. If the invoice is not in `pending` state, it cannot be deleted.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - The contact invoice is not in pending state and cannot be deleted.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("remove-contact-invoice", raw_args)
+        return cast(bool, result)
+
+    async def remove_contact_invoice_line(self, args: RemoveContactInvoiceLineArgs) -> RemoveContactInvoiceLineResult:
+        """## Remove contact invoice line
+
+        Removes a line item from a pending contact invoice.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice or line item was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - The invoice is locked and cannot be modified.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("remove-contact-invoice-line", raw_args)
+        return RemoveContactInvoiceLineResult._from_dict(result)
+
     async def remove_from_metadata_set(self, args: RemoveFromMetadataSetArgs) -> bool:
         """## Remove from metadata set
 
@@ -14497,6 +16099,30 @@ class AsyncClient:
         result = await self._raw.call("remove-terminal", raw_args)
         return cast(bool, result)
 
+    async def request_communication_channel(self, args: RequestCommunicationChannelArgs) -> RequestCommunicationChannelResult:
+        """## Request a communication channel
+
+        Requests a custom email sender for this merchant. The channel starts with status
+        `pending_setup` and cannot send until Reservepay confirms the setup. Once confirmed,
+        it is active alongside the default Reservepay sender, and either can be used to send.
+
+        A merchant has one custom email sender. Once it is requested, the address can only
+        be changed through support, including while the channel is `pending_setup`.
+
+        Only email senders can be requested. SMS channels are set up through support.
+
+        Only live merchants can request a custom email sender. Test merchants send with
+        the Reservepay default sender.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_ALLOWED" - Custom email senders can only be requested by live merchants. This error occurs when the authenticated merchant is a test merchant.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("request-communication-channel", raw_args)
+        return RequestCommunicationChannelResult._from_dict(result)
+
     async def request_payment(self, args: RequestPaymentArgs) -> str:
         """## Request a payment
 
@@ -14526,6 +16152,21 @@ class AsyncClient:
         raw_args = _to_args_dict(args)
         result = await self._raw.call("request-payment", raw_args)
         return cast(str, result)
+
+    async def resend_contact_invoice(self, args: ResendContactInvoiceArgs) -> ResendContactInvoiceResult:
+        """## Resend contact invoice
+
+        Manually triggers a resend of the contact invoice. This updates the `sent_count` and `last_sent_at` timestamp.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - Only finalized (due) or paid invoices can be sent.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("resend-contact-invoice", raw_args)
+        return ResendContactInvoiceResult._from_dict(result)
 
     async def reset_terminal(self, args: ResetTerminalArgs) -> bool:
         """## Reset a terminal
@@ -15092,7 +16733,7 @@ class AsyncClient:
             webfunction.BadRequestError: code "NOT_FOUND" - No contact found with the provided recipient_id, the bank account does not exist or does not belong to the contact, or the payout method is not configured for this merchant.
             webfunction.BadRequestError: code "INVALID_OPERATION" - The contact does not have a primary bank account. Please specify a bank_account_id.
             webfunction.BadRequestError: code "INSUFFICIENT_BALANCE" - The merchant does not have sufficient balance to complete this payout. The requested amount exceeds the available balance in the merchant's account.
-            webfunction.BadRequestError: code "INVALID_MOBILE_NUMBER" - The mobile number must be a valid local number (e.g. 0812223333) or E.164 number (e.g. +66812223333).
+            webfunction.BadRequestError: code "INVALID_MOBILE_NUMBER" - The mobile number is invalid. It must contain digits, and be a valid local number (e.g. 0812223333) or E.164 number (e.g. +66812223333).
             webfunction.BadRequestError: code "INVALID_NATIONAL_ID" - The national ID must be exactly 13 digits.
             webfunction.BadRequestError: code "INVALID_AMOUNT" - The payout amount exceeds the merchant or payout method limits.
             webfunction.BadRequestError: code "PAYOUTS_BLOCKED" - Payouts are currently blocked for this merchant.
@@ -15532,6 +17173,38 @@ class AsyncClient:
         result = await self._raw.call("update-contact", raw_args)
         return cast(bool, result)
 
+    async def update_contact_invoice(self, args: UpdateContactInvoiceArgs) -> UpdateContactInvoiceResult:
+        """## Update contact invoice
+
+        Updates the header attributes of a pending contact invoice.
+        If the invoice is already finalized (status is not `pending`), this service will raise an error.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - The contact invoice is not in pending state and cannot be modified.
+            webfunction.BadRequestError: code "VALIDATION_ERROR" - Validation failed for the provided attributes.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("update-contact-invoice", raw_args)
+        return UpdateContactInvoiceResult._from_dict(result)
+
+    async def update_contact_invoice_line(self, args: UpdateContactInvoiceLineArgs) -> UpdateContactInvoiceLineResult:
+        """## Update contact invoice line
+
+        Updates an existing line item in a pending contact invoice.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - The contact invoice or line item was not found.
+            webfunction.BadRequestError: code "FORBIDDEN" - The invoice is locked and cannot be modified.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("update-contact-invoice-line", raw_args)
+        return UpdateContactInvoiceLineResult._from_dict(result)
+
     async def update_individual_details(self, args: UpdateIndividualDetailsArgs) -> bool:
         """## Update individual details
 
@@ -15573,13 +17246,20 @@ class AsyncClient:
     async def update_key(self, args: UpdateKeyArgs) -> bool:
         """## Update an API key
 
-        Update the name of an existing API key for your merchant account. This allows you to change the descriptive
-        name that helps identify the key's purpose.
+        Update the name and, optionally, the IP allowlist of an existing API key for your merchant account.
+        The name is a descriptive label that helps identify the key's purpose.
 
-        The key's actual value and functionality remain unchanged - only the display name is modified.
+        The key's actual value and permissions remain unchanged. If you supply `ip_allowlist`, it replaces the
+        key's current list of allowed IPv4 CIDR ranges, so you can use it to add, edit or remove ranges. Send an
+        empty array to remove the restriction entirely. If you omit `ip_allowlist`, the current list is left
+        untouched. Once a key has an allowlist, requests made with it from any other IP address are rejected.
+
+        Changing `ip_allowlist` is a sensitive operation and requires an authenticated user session. Requests authenticated with an API key can still rename a key, but are rejected with
+        `FORBIDDEN` if they supply `ip_allowlist`.
 
         Raises:
             webfunction.BadRequestError: code "NOT_FOUND" - This error occurs when no active API key with the provided ID exists in your merchant account.
+            webfunction.BadRequestError: code "FORBIDDEN" - This error occurs when `ip_allowlist` is supplied on a request authenticated with an API key rather than a user session.
             webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
             webfunction.JsonParseError: if the response body isn't valid JSON
         """
