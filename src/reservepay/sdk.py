@@ -467,6 +467,12 @@ class PaymentMethodAttributes:
     banks: List[BankAttributes] = field(metadata={"wire_name": "banks"})
     """The banks offering installment plans for this payment method and interest bearer, each with the payment amount range its plans accept. Always empty for payment methods that are not installments.
     """
+    min_amount: Optional[float] = field(default=None, metadata={"wire_name": "min_amount"})
+    """The lowest payment amount, in the smallest currency unit, that the merchant accepts with this payment method. `null` when there is no minimum. `select-payment-method` rejects a lower amount, so disable the payment method when the payment amount is below it.
+    """
+    max_amount: Optional[float] = field(default=None, metadata={"wire_name": "max_amount"})
+    """The highest payment amount, in the smallest currency unit, that the merchant accepts with this payment method. `null` when there is no maximum. `select-payment-method` rejects a higher amount, so disable the payment method when the payment amount is above it.
+    """
 
     @classmethod
     def _from_dict(cls, d: Dict[str, Any]) -> "PaymentMethodAttributes":
@@ -478,6 +484,8 @@ class PaymentMethodAttributes:
             requires_address=d["requires_address"],
             required_fields=d["required_fields"],
             banks=([BankAttributes._from_dict(_item) for _item in (_raw_banks or [])]) if (_raw_banks := d["banks"]) is not None else None,
+            min_amount=d.get("min_amount"),
+            max_amount=d.get("max_amount"),
         )
 
 
@@ -1313,6 +1321,7 @@ class Client:
             webfunction.BadRequestError: code "TOKEN_ALREADY_USED" - This single-use token has already been used to create a payment session. Each single-use token can only be used once. Request a new token from `tokenize-card`.
             webfunction.BadRequestError: code "NOT_ENABLED" - This installation is currently disabled.
             webfunction.BadRequestError: code "INSTALLMENT_NOT_ELIGIBLE" - The installment plan you provided is not eligible for this payment, for example because the card, amount, or interest bearer does not match the plan, or the plan is no longer offered.
+            webfunction.BadRequestError: code "CARD_SCHEME_NOT_ALLOWED" - The card scheme of the provided token is not allowed for this payment method.
             webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
             webfunction.JsonParseError: if the response body isn't valid JSON
         """
@@ -1705,6 +1714,7 @@ class AsyncClient:
             webfunction.BadRequestError: code "TOKEN_ALREADY_USED" - This single-use token has already been used to create a payment session. Each single-use token can only be used once. Request a new token from `tokenize-card`.
             webfunction.BadRequestError: code "NOT_ENABLED" - This installation is currently disabled.
             webfunction.BadRequestError: code "INSTALLMENT_NOT_ELIGIBLE" - The installment plan you provided is not eligible for this payment, for example because the card, amount, or interest bearer does not match the plan, or the plan is no longer offered.
+            webfunction.BadRequestError: code "CARD_SCHEME_NOT_ALLOWED" - The card scheme of the provided token is not allowed for this payment method.
             webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
             webfunction.JsonParseError: if the response body isn't valid JSON
         """

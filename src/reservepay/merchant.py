@@ -1988,7 +1988,7 @@ class FilterPaymentsArgs:
     """Filter by payment method name. Examples: 'card', 'promptpay', 'k_plus'
     """
     payment_method_category: Optional[str] = field(default=None, metadata={"wire_name": "payment_method_category"})
-    """Filter by payment method category, as configured for each payment method. Returns payments from any payment method in that category. Must match the category exactly, including case. Examples: 'mobile_banking', 'wallet'
+    """Filter by payment method category, as configured for each payment method. Returns payments from any payment method in that category. Must match the category exactly, including case. The 'wallet' wildcard matches all payment methods in the 'ewallet_app' and 'scan_to_pay' categories except 'promptpay'. Examples: 'mobile_banking', 'wallet'
     """
     issuer_id: Optional[str] = field(default=None, metadata={"wire_name": "issuer_id"})
     """Filter by installment issuer ID, as returned by `list-installment-issuers`. Matches payments made with a card from that issuer, and installment payments whose installment plan is for that issuer. Combine with `payment_method: 'installment'` to return installment payments only. Examples: `bng_1234567890`
@@ -13490,7 +13490,7 @@ class Client:
 
         Raises:
             webfunction.BadRequestError: code "NOT_FOUND" - The terminal could not be found.
-            webfunction.BadRequestError: code "INVALID_ARGUMENT" - The payment method is not allowed or the amount is invalid.
+            webfunction.BadRequestError: code "INVALID_ARGUMENT" - The payment method or capture value is not allowed, or the amount is invalid.
             webfunction.BadRequestError: code "NO_INSTALLATION" - The terminal is not properly configured with an installation.
             webfunction.BadRequestError: code "NOT_ENABLED" - This installation is currently disabled.
             webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
@@ -16913,7 +16913,7 @@ class AsyncClient:
 
         Raises:
             webfunction.BadRequestError: code "NOT_FOUND" - The terminal could not be found.
-            webfunction.BadRequestError: code "INVALID_ARGUMENT" - The payment method is not allowed or the amount is invalid.
+            webfunction.BadRequestError: code "INVALID_ARGUMENT" - The payment method or capture value is not allowed, or the amount is invalid.
             webfunction.BadRequestError: code "NO_INSTALLATION" - The terminal is not properly configured with an installation.
             webfunction.BadRequestError: code "NOT_ENABLED" - This installation is currently disabled.
             webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
